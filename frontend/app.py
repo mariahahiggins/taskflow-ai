@@ -145,7 +145,7 @@ with dashboard:
 
     st.dataframe(
         pd.DataFrame(workload_rows),
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -222,7 +222,7 @@ with dashboard:
     if upcoming_rows:
         st.dataframe(
             pd.DataFrame(upcoming_rows[:5]),
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -236,7 +236,7 @@ with dashboard:
             with st.expander(label):
                 st.dataframe(
                     pd.DataFrame(remaining),
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True
                 )
     else:
@@ -762,7 +762,7 @@ with tasks_tab:
 
     st.dataframe(
         pd.DataFrame(st.session_state.tasks),
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 

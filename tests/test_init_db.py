@@ -107,25 +107,32 @@ class TestDatabaseInitialization(unittest.TestCase):
         )
 
     def test_script_entry_point(self):
-        """Direct script execution initializes the database."""
+        """Direct script execution initializes an isolated database."""
         script_path = Path(init_db.__file__).resolve()
+        temporary_path = Path(self.temp_dir.name)
 
-        isolated_script = Path(self.temp_dir.name) / "init_db.py"
-        isolated_schema = Path(self.temp_dir.name) / "schema.sql"
-
-        isolated_script.write_bytes(script_path.read_bytes())
-        isolated_schema.write_bytes(init_db.schema_path.read_bytes())
-
-        runpy.run_path(
-            str(isolated_script),
-            run_name="__main__",
+        isolated_schema = temporary_path / "schema.sql"
+        isolated_schema.write_bytes(
+            init_db.schema_path.read_bytes()
         )
 
-        created_database = Path(self.temp_dir.name) / "taskflow.db"
+        with patch.object(
+            Path,
+            "resolve",
+            return_value=temporary_path / "init_db.py",
+        ):
+            runpy.run_path(
+                str(script_path),
+                run_name="__main__",
+            )
+
+        created_database = temporary_path / "taskflow.db"
 
         self.assertTrue(created_database.exists())
 
-        with patch.object(database, "DATABASE_PATH", created_database):
+        with patch.object(
+            database, "DATABASE_PATH", created_database
+        ):
             self.assertEqual(database.get_employees(), [])
             self.assertEqual(database.get_tasks(), [])
 

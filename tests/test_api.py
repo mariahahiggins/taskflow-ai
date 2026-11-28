@@ -940,6 +940,155 @@ class EmployeeTaskAPITests(unittest.TestCase):
                     [detail["loc"] for detail in error.exception.errors()],
                 )
 
+    def test_reject_nonfinite_employee_availability_updates(self):
+        employee = self.create_employee()
+        task = self.create_task(
+            employee_id=employee["employee_id"]
+        )
+
+        path = f'/employees/{employee["employee_id"]}'
+
+        for value in ("NaN", "Infinity", "-Infinity", "1e309", "-1e309"):
+            with self.subTest(value=value):
+                body = (
+                    '{"name": "Changed name", '
+                    f'"available_hours": {value}, '
+                    '"experience_level": "Senior", '
+                    '"status": "Inactive"}'
+                )
+
+                response = self.client.put(
+                    path,
+                    content=body,
+                    headers={"Content-Type": "application/json"},
+                )
+
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    self.client.get(path).json(), employee
+                )
+                self.assertEqual(
+                    self.client.get(f'/tasks/{task["task_id"]}').json(),
+                    task
+                )
+
+    def test_reject_nonfinite_task_hours_updates(self):
+        employee = self.create_employee()
+        task = self.create_task(
+            employee_id=employee["employee_id"]
+        )
+
+        path = f'/tasks/{task["task_id"]}'
+
+        for value in ("NaN", "Infinity", "-Infinity", "1e309", "-1e309"):
+            with self.subTest(value=value):
+                body = (
+                    '{"title": "Changed title", '
+                    f'"estimated_hours": {value}, '
+                    '"deadline": "2026-11-05", '
+                    '"priority": "High", '
+                    '"difficulty": "Medium", '
+                    '"status": "Completed", '
+                    '"employee_id": null}'
+                )
+
+                response = self.client.put(
+                    path,
+                    content=body,
+                    headers={"Content-Type": "application/json"},
+                )
+
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    self.client.get(path).json(), task
+                )
+
+    def test_validation_errors_do_not_expose_raw_input(self):
+        sensitive_value = "PRIVATE_TEST_VALUE_123"
+
+        response = self.client.post(
+            "/employees",
+            json={
+                **EMPLOYEE,
+                "available_hours": sensitive_value,
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn(sensitive_value, response.text)
+
+        errors = response.json()["detail"]
+        self.assertTrue(errors)
+
+        for error in errors:
+            self.assertNotIn("input", error)
+            self.assertNotIn("ctx", error)
+
+        self.assertEqual(
+            self.client.get("/employees").json(), []
+        )
+
+    def test_database_integrity_error_returns_safe_400(self):
+        with patch.object(
+            database,
+            "add_employee",
+            side_effect=sqlite3.IntegrityError(
+                "Sensitive internal database information"
+            ),
+        ):
+            response = self.client.post(
+                "/employees", json=EMPLOYEE
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "The data violates a database constraint."
+        )
+        self.assertNotIn("Sensitive", response.text)
+        self.assertEqual(
+            self.client.get("/employees").json(), []
+        )
+
+    def test_foreign_key_constraint_error_returns_safe_400(self):
+        error = sqlite3.IntegrityError(
+            "FOREIGN KEY constraint failed"
+        )
+        error.sqlite_errorcode = sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY
+
+        with patch.object(
+            database,
+            "add_task",
+            side_effect=error,
+        ):
+            response = self.client.post("/tasks", json=TASK)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "The assigned employee does not exist."
+        )
+        self.assertEqual(
+            self.client.get("/tasks").json(), []
+        ) 
+
+    def test_database_operational_error_returns_safe_503(self):
+        with patch.object(
+            database,
+            "get_employees",
+            side_effect=sqlite3.OperationalError(
+                "Sensitive internal database path"
+            ),
+        ):
+            response = self.client.get("/employees")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json()["detail"],
+            "Database unavailable. Confirm it has been initialized and try again."
+        )
+        self.assertNotIn("Sensitive", response.text)
+
 
 if __name__ == "__main__":
     unittest.main()
