@@ -22,7 +22,7 @@ class TestAPIClient(unittest.TestCase):
     def assert_api_call(self, method, endpoint, data=None):
         """Check the method, URL, JSON body, and timeout."""
         expected_timeout = (
-            60 if endpoint == "/recommendations" else 10
+            120 if endpoint == "/recommendations" else 10
         )
         self.mock_request.assert_called_once_with(
             method,

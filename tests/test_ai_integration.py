@@ -414,6 +414,29 @@ class TestGenerateTaskRecommendations(unittest.TestCase):
 
     @patch("backend.ai_integration.evaluate_ai_batch")
     @patch("backend.ai_integration.genai.Client")
+    def test_persistent_capacity_conflict_allows_manager_review(
+        self, mock_client, mock_evaluate
+    ):
+        mock_client.return_value.models.generate_content.side_effect = [
+            self.make_gemini_response(self.invalid_response),
+            self.make_gemini_response(self.valid_response),
+        ]
+
+        mock_evaluate.side_effect = [
+            self.invalid_feedback,
+            self.invalid_feedback,
+        ]
+
+        result = generate_task_recommendations(self.task_information)
+
+        self.assertEqual(result, self.valid_response)
+        self.assertEqual(
+            mock_client.return_value.models.generate_content.call_count, 2
+        )
+        self.assertEqual(mock_evaluate.call_count, 2)
+
+    @patch("backend.ai_integration.evaluate_ai_batch")
+    @patch("backend.ai_integration.genai.Client")
     def test_unresolved_task_triggers_revision(self, mock_client, mock_evaluate):
         empty_response = {
             "recommendations": []
@@ -484,12 +507,38 @@ class TestGenerateTaskRecommendations(unittest.TestCase):
             self.make_gemini_response(self.invalid_response),
             Exception("503 UNAVAILABLE"),
         ]
-        mock_evaluate.return_value = self.invalid_feedback
+        mock_evaluate.return_value = {
+            **self.invalid_feedback,
+            "same_employee_task_ids": [101],
+        }
 
         with self.assertRaises(ValueError):
             generate_task_recommendations(self.task_information)
 
         self.assertEqual(mock_client.return_value.models.generate_content.call_count, 2)
+        self.assertEqual(mock_evaluate.call_count, 2)
+
+    @patch("backend.ai_integration.evaluate_ai_batch")
+    @patch("backend.ai_integration.genai.Client")
+    def test_revision_timeout_uses_initial_response(
+        self, mock_client, mock_evaluate
+    ):
+        mock_client.return_value.models.generate_content.side_effect = [
+            self.make_gemini_response(self.invalid_response),
+            TimeoutError("Gemini revision timed out"),
+        ]
+
+        mock_evaluate.side_effect = [
+            self.invalid_feedback,
+            self.invalid_feedback,
+        ]
+
+        result = generate_task_recommendations(self.task_information)
+
+        self.assertEqual(result, self.invalid_response)
+        self.assertEqual(
+            mock_client.return_value.models.generate_content.call_count, 2
+        )
         self.assertEqual(mock_evaluate.call_count, 2)
 
     @patch("backend.ai_integration.evaluate_ai_batch")
@@ -514,7 +563,10 @@ class TestGenerateTaskRecommendations(unittest.TestCase):
             self.make_gemini_response(self.invalid_response),
             self.make_gemini_response(self.invalid_response)
         ]
-        mock_evaluate.return_value = self.invalid_feedback
+        mock_evaluate.return_value = {
+            **self.invalid_feedback,
+            "same_employee_task_ids": [101],
+        }
 
         with self.assertRaises(ValueError):
             generate_task_recommendations(self.task_information)
@@ -667,7 +719,10 @@ class TestGenerateTaskRecommendations(unittest.TestCase):
                     self.make_gemini_response(self.invalid_response),
                     self.make_gemini_response(invalid_revision)
                 ]
-                mock_evaluate.return_value = self.invalid_feedback
+                mock_evaluate.return_value = {
+                    **self.invalid_feedback,
+                    "same_employee_task_ids": [101],
+                }
                 with self.assertRaises(ValueError):
                     generate_task_recommendations(self.task_information)
                 self.assertEqual(

@@ -15,7 +15,7 @@ def api_request(method, endpoint, data=None):
         method,
         f"{API_BASE_URL}{endpoint}",
         json=data,
-        timeout=60 if endpoint == "/recommendations" else 10,
+        timeout=120 if endpoint == "/recommendations" else 10,
     )
     response.raise_for_status()
     return response.json()
