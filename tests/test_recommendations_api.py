@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
+from pydantic import ValidationError
 
 from fastapi.testclient import TestClient
 from google.genai import errors as genai_errors
@@ -507,6 +508,114 @@ class TestGenerateRecommendationsAPI(unittest.TestCase):
                         self.client.get("/tasks").json(), [task]
                     )
 
+    def test_gemini_generation_validation_error(self):
+        self.create_employee()
+        task = self.create_task()
+
+        from backend.models import GeneratedRecommendations
+
+        with self.assertRaises(ValidationError) as error:
+            GeneratedRecommendations.model_validate({
+                "recommendations": "invalid"
+            })
+
+        with patch(
+            "backend.main.ai_integration.generate_task_recommendations",
+            side_effect=error.exception,
+        ):
+            response = self.client.post("/recommendations")
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(
+            response.json()["detail"],
+            "Gemini returned an invalid recommendation format."
+        )
+        self.assertEqual(
+            self.client.get("/tasks").json(), [task]
+        )
+
+    def test_unexpected_gemini_value_error_returns_safe_502(self):
+        self.create_employee()
+        task = self.create_task()
+
+        with patch(
+            "backend.main.ai_integration.generate_task_recommendations",
+            side_effect=ValueError(
+                "Sensitive internal AI response"
+            ),
+        ):
+            response = self.client.post("/recommendations")
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(
+            response.json()["detail"],
+            "Gemini returned an invalid response."
+        )
+        self.assertNotIn("Sensitive", response.text)
+        self.assertEqual(
+            self.client.get("/tasks").json(), [task]
+        )
+
+    def test_duplicate_gemini_recommendations_are_filtered(self):
+        first = self.create_employee()
+        second = self.create_employee(name="Taylor Kim")
+        task = self.create_task()
+
+        first_recommendation = {
+            "task_id": task["task_id"],
+            "employee_id": first["employee_id"],
+            "reason": "First recommendation.",
+        }
+
+        second_recommendation = {
+            "task_id": task["task_id"],
+            "employee_id": second["employee_id"],
+            "reason": "Duplicate recommendation.",
+        }
+
+        with self.mock_gemini([
+            first_recommendation,
+            second_recommendation,
+        ]):
+            response = self.client.post("/recommendations")
+
+        self.assertEqual(response.status_code, 200)
+
+        recommendations = response.json()["recommendations"]
+
+        self.assertEqual(len(recommendations), 1)
+        self.assertEqual(
+            recommendations[0]["employee_id"],
+            first["employee_id"]
+        )
+        self.assertTrue(recommendations[0]["valid"])
+        self.assertEqual(
+            self.client.get("/tasks").json(), [task]
+        )
+
+    def test_same_employee_gemini_recommendation_is_filtered(self):
+        employee = self.create_employee()
+
+        task = self.create_task(
+            employee_id=employee["employee_id"]
+        )
+
+        recommendation = {
+            "task_id": task["task_id"],
+            "employee_id": employee["employee_id"],
+            "reason": "Keep the existing assignment.",
+        }
+
+        with self.mock_gemini([recommendation]):
+            response = self.client.post("/recommendations")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(), {"recommendations": []}
+        )
+        self.assertEqual(
+            self.client.get("/tasks").json(), [task]
+        )
 
 class TestPreviewRecommendationAPI(unittest.TestCase):
     def setUp(self):

@@ -755,6 +755,26 @@ class TestGenerateTaskRecommendations(unittest.TestCase):
         )
         self.assertEqual(mock_evaluate.call_count, 2)
 
+    @patch("backend.ai_integration.genai.Client")
+    def test_missing_api_key_rejected(self, mock_client):
+        """Missing or empty API keys prevent Gemini requests."""
+
+        for api_key in (None, ""):
+            with self.subTest(api_key=api_key):
+                with patch(
+                    "backend.ai_integration.os.getenv",
+                    return_value=api_key,
+                ):
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        "GEMINI_API_KEY is missing",
+                    ):
+                        generate_task_recommendations(
+                            self.task_information
+                        )
+
+                mock_client.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
