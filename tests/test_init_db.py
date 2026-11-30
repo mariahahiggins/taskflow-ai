@@ -1,16 +1,16 @@
 """Automated tests for database initialization."""
 
+import os
+import runpy
 import sqlite3
+import stat
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from contextlib import closing
-import runpy
-import os
-import stat
 
-from backend import init_db, database
+from backend import database, init_db
 
 
 class TestDatabaseInitialization(unittest.TestCase):
@@ -144,9 +144,8 @@ class TestDatabaseInitialization(unittest.TestCase):
 
         with patch.object(
             init_db, "schema_path", missing_schema
-        ):
-            with self.assertRaises(FileNotFoundError):
-                init_db.initialize_database()
+        ), self.assertRaises(FileNotFoundError):
+            init_db.initialize_database()
 
     def test_invalid_schema(self):
         """Invalid SQL prevents successful initialization."""
@@ -161,9 +160,8 @@ class TestDatabaseInitialization(unittest.TestCase):
 
         with patch.object(
             init_db, "schema_path", invalid_schema
-        ):
-            with self.assertRaises(sqlite3.OperationalError):
-                init_db.initialize_database()
+        ), self.assertRaises(sqlite3.OperationalError):
+            init_db.initialize_database()
 
     def test_database_connection_failure(self):
         """Database connection failures are propagated."""
@@ -172,9 +170,8 @@ class TestDatabaseInitialization(unittest.TestCase):
             side_effect=sqlite3.OperationalError(
                 "Unable to open database file."
             ),
-        ):
-            with self.assertRaises(sqlite3.OperationalError):
-                init_db.initialize_database()
+        ), self.assertRaises(sqlite3.OperationalError):
+            init_db.initialize_database()
 
         if os.name == "posix":
             self.assertTrue(self.db_path.exists())

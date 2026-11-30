@@ -3,9 +3,9 @@ from datetime import date, timedelta
 from backend.database import (
     add_employee,
     add_task,
+    get_connection,
     get_employees,
     get_tasks,
-    get_connection,
 )
 
 

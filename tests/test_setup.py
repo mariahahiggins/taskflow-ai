@@ -1,11 +1,11 @@
 """Automated tests for the TaskFlow AI setup script."""
 
+import runpy
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch, call
-import runpy
+from unittest.mock import call, patch
 
 import setup
 
@@ -479,12 +479,11 @@ class TestMain(unittest.TestCase):
         with patch(
             "sys.argv",
             [str(setup.ROOT / "setup.py")],
-        ):
-            with self.assertRaises(SystemExit) as context:
-                runpy.run_path(
-                    str(setup.ROOT / "setup.py"),
-                    run_name="__main__",
-                )
+        ), self.assertRaises(SystemExit) as context:
+            runpy.run_path(
+                str(setup.ROOT / "setup.py"),
+                run_name="__main__",
+            )
 
         self.assertEqual(context.exception.code, 1)
         mock_run.assert_not_called()

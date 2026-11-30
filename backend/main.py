@@ -1,37 +1,36 @@
 """FastAPI endpoints for the local TaskFlow AI prototype."""
 
-import sqlite3
 import json
-import httpx
+import sqlite3
 from datetime import date
 from pathlib import Path as FilePath
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request, status
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-
-from pydantic import ValidationError
+from fastapi.responses import JSONResponse
 from google.genai import errors as genai_errors
+from pydantic import ValidationError
 
-from backend import database, workload, assignment, ai_integration
+from backend import ai_integration, assignment, database, workload
 from backend.models import (
     MAX_SQLITE_ID,
+    ApprovalResponse,
     EmployeeCreate,
     EmployeeResponse,
     EmployeeUpdate,
     EmployeeWorkloadResponse,
+    GeneratedRecommendations,
+    IndividualPreviewRequest,
+    IndividualPreviewResponse,
+    RecommendationBatchResponse,
+    SelectedChangesRequest,
+    SelectedChangesResponse,
     TaskCreate,
     TaskResponse,
     TaskUpdate,
     TeamWorkloadResponse,
-    RecommendationBatchResponse,
-    IndividualPreviewRequest,
-    IndividualPreviewResponse,
-    SelectedChangesRequest,
-    SelectedChangesResponse,
-    ApprovalResponse,
-    GeneratedRecommendations
 )
 
 app = FastAPI(

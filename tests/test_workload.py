@@ -1,21 +1,21 @@
+import sys
 import unittest
 from datetime import date, timedelta
-import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from workload import (
-    calculate_outstanding_hours,
     calculate_available_hours,
-    group_tasks_by_deadline,
-    group_task_hours_by_calendar_week,
     calculate_hours_due_by,
-    check_deadline_conflicts,
-    get_upcoming_deadlines,
+    calculate_outstanding_hours,
     calculate_utilization,
+    check_deadline_conflicts,
     get_employee_workload_summary,
-    get_team_workload_summary
+    get_team_workload_summary,
+    get_upcoming_deadlines,
+    group_task_hours_by_calendar_week,
+    group_tasks_by_deadline,
 )
 
 TODAY = date(2026, 11, 2)  # Monday; fixed date keeps tests deterministic

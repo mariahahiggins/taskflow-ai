@@ -11,7 +11,6 @@ from streamlit.testing.v1 import AppTest
 
 from frontend import api_client
 
-
 APP_PATH = (
     Path(__file__).resolve().parent.parent
     / "frontend"

@@ -3,8 +3,9 @@
 import argparse
 import os
 import shutil
+
 # Required for executing controlled installation commands.
-import subprocess # nosec B404
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 

@@ -4,20 +4,19 @@ import json
 import sqlite3
 import tempfile
 import unittest
-import httpx
 from contextlib import closing
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
-from pydantic import ValidationError
 
+import httpx
 from fastapi.testclient import TestClient
 from google.genai import errors as genai_errors
+from pydantic import ValidationError
 
 from backend import database
 from backend.main import app
 from backend.models import MAX_SQLITE_ID
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -1653,9 +1652,8 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
                 )
                 with closing(
                     sqlite3.connect(self.database_path, timeout=0)
-                ) as competing_connection:
-                    with self.assertRaises(sqlite3.OperationalError):
-                        competing_connection.execute("BEGIN IMMEDIATE")
+                ) as competing_connection, self.assertRaises(sqlite3.OperationalError):
+                    competing_connection.execute("BEGIN IMMEDIATE")
                 return {"can_commit": True}
             evaluate.side_effect = verify_transaction
             response = self.approve([

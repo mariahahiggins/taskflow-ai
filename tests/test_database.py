@@ -3,9 +3,9 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing, contextmanager
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import closing, contextmanager
 
 from backend import database
 
@@ -201,9 +201,8 @@ class TestDatabase(unittest.TestCase):
 
     def test_get_employees_rejects_invalid_status(self):
         for status in ("Deleted", "active", "", 123):
-            with self.subTest(status=status):
-                with self.assertRaises(ValueError):
-                    database.get_employees(status=status)
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                database.get_employees(status=status)
 
     def test_deactivate_employee_preserves_record(self):
         employee_id = self.add_sample_employee()

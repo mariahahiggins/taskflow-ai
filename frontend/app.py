@@ -1,25 +1,26 @@
-import streamlit as st
-import pandas as pd
-from datetime import date, timedelta
 import sys
+from datetime import date, timedelta
 from pathlib import Path
+
+import pandas as pd
 import requests
+import streamlit as st
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from frontend.api_client import (
-    get_employees,
-    create_employee,
-    update_employee,
-    get_tasks,
-    create_task,
-    update_task,
-    get_workloads,
-    generate_recommendations,
-    preview_recommendation,
-    evaluate_recommendations,
     approve_recommendations,
-    get_error_message
+    create_employee,
+    create_task,
+    evaluate_recommendations,
+    generate_recommendations,
+    get_employees,
+    get_error_message,
+    get_tasks,
+    get_workloads,
+    preview_recommendation,
+    update_employee,
+    update_task,
 )
 
 st.set_page_config(
@@ -407,11 +408,14 @@ with dashboard:
                         for warning in compact_fairness_warnings(fairness_warnings):
                             st.markdown(f"⚠️ {warning}")
 
-                        if not capacity_errors and not fairness_warnings:
-                            if preview.get("valid", False):
-                                st.markdown(
-                                    "✅ No capacity or fairness issues"
-                                )
+                        if (
+                            not capacity_errors
+                            and not fairness_warnings
+                            and preview.get("valid", False)
+                        ):
+                            st.markdown(
+                                "✅ No capacity or fairness issues"
+                            )
                                 
                     if is_selected:
                         st.caption("Included in Selected Changes evaluation.")
@@ -624,52 +628,51 @@ with employees_tab:
         hide_index=True
     )
 
-    with st.expander("Add Employee"):
-        with st.form("employee_form"):
-            name = st.text_input("Employee Name", max_chars=100)
+    with st.expander("Add Employee"), st.form("employee_form"):
+        name = st.text_input("Employee Name", max_chars=100)
 
-            hours = st.number_input(
-                "Available Hours per Week",
-                min_value=0.0,
-                max_value=168.0,
-                value=40.0,
-                step=0.5
-            )
+        hours = st.number_input(
+            "Available Hours per Week",
+            min_value=0.0,
+            max_value=168.0,
+            value=40.0,
+            step=0.5
+        )
 
-            experience = st.selectbox(
-                "Experience Level",
-                ["Junior", "Mid", "Senior"]
-            )
+        experience = st.selectbox(
+            "Experience Level",
+            ["Junior", "Mid", "Senior"]
+        )
 
-            submitted = st.form_submit_button("Save Employee")
+        submitted = st.form_submit_button("Save Employee")
 
-            if submitted:
-                if not name.strip():
-                    st.error("Enter an employee name.")
+        if submitted:
+            if not name.strip():
+                st.error("Enter an employee name.")
 
-                elif any(
-                    e["Name"].casefold() == name.strip().casefold()
-                    for e in st.session_state.employees
-                ):
-                    st.error("That employee already exists.")
+            elif any(
+                e["Name"].casefold() == name.strip().casefold()
+                for e in st.session_state.employees
+            ):
+                st.error("That employee already exists.")
 
-                else:
-                    employee_data = {
-                        "name": name.strip(),
-                        "available_hours": float(hours),
-                        "experience_level": experience
-                    }
+            else:
+                employee_data = {
+                    "name": name.strip(),
+                    "available_hours": float(hours),
+                    "experience_level": experience
+                }
 
-                    try:
-                        result = create_employee(employee_data)
+                try:
+                    result = create_employee(employee_data)
 
-                        st.success(
-                            f'{result["name"]} was successfully added!'
-                        )
-                        st.rerun()
+                    st.success(
+                        f'{result["name"]} was successfully added!'
+                    )
+                    st.rerun()
 
-                    except Exception as error:
-                        st.error(f"Could not add employee: {get_error_message(error)}")
+                except Exception as error:
+                    st.error(f"Could not add employee: {get_error_message(error)}")
 
 
     # Edit employees
@@ -892,67 +895,66 @@ with tasks_tab:
             st.info("No tasks available to edit.")
 
 
-    with st.expander("Add Task"):
-        with st.form("task_form"):
-            title = st.text_input("Task Name", max_chars=200)
-            hours = st.number_input(
-                "Estimated Hours",
-                min_value=0.0,
-                max_value=8760.0,
-                value=8.0,
-                step=0.5
-            )
-            deadline = st.date_input(
-                "Due Date",
-                value=date.today() + timedelta(days=7),
-                min_value=date.today()
-            )
-            priority = st.selectbox(
-                "Priority", ["Low", "Medium", "High"]
-            )
-            difficulty = st.selectbox(
-                "Difficulty", ["Easy", "Medium", "Hard"]
-            )
+    with st.expander("Add Task"), st.form("task_form"):
+        title = st.text_input("Task Name", max_chars=200)
+        hours = st.number_input(
+            "Estimated Hours",
+            min_value=0.0,
+            max_value=8760.0,
+            value=8.0,
+            step=0.5
+        )
+        deadline = st.date_input(
+            "Due Date",
+            value=date.today() + timedelta(days=7),
+            min_value=date.today()
+        )
+        priority = st.selectbox(
+            "Priority", ["Low", "Medium", "High"]
+        )
+        difficulty = st.selectbox(
+            "Difficulty", ["Easy", "Medium", "Hard"]
+        )
 
-            employee_options = {"Unassigned": None}
+        employee_options = {"Unassigned": None}
 
-            employee_options.update({
-                f'{employee["Employee ID"]} - {employee["Name"]}':
-                employee["Employee ID"]
-                for employee in st.session_state.employees
-                if employee["Status"] == "Active"
-            })
+        employee_options.update({
+            f'{employee["Employee ID"]} - {employee["Name"]}':
+            employee["Employee ID"]
+            for employee in st.session_state.employees
+            if employee["Status"] == "Active"
+        })
 
-            assigned_to = st.selectbox(
-                "Assign Employee",
-                list(employee_options.keys())
-            )
+        assigned_to = st.selectbox(
+            "Assign Employee",
+            list(employee_options.keys())
+        )
 
-            submitted = st.form_submit_button("Save Task")
+        submitted = st.form_submit_button("Save Task")
 
-            if submitted:
-                if not title.strip():
-                    st.error("Enter a task name.")
-                elif hours <= 0:
-                    st.error("Estimated hours must be greater than zero.")
-                else:
-                    employee_id = employee_options[assigned_to]
+        if submitted:
+            if not title.strip():
+                st.error("Enter a task name.")
+            elif hours <= 0:
+                st.error("Estimated hours must be greater than zero.")
+            else:
+                employee_id = employee_options[assigned_to]
 
-                    task_data = {
-                        "title": title.strip(),
-                        "estimated_hours": float(hours),
-                        "deadline": deadline.isoformat(),
-                        "priority": priority,
-                        "difficulty": difficulty,
-                        "employee_id": employee_id
-                    }
+                task_data = {
+                    "title": title.strip(),
+                    "estimated_hours": float(hours),
+                    "deadline": deadline.isoformat(),
+                    "priority": priority,
+                    "difficulty": difficulty,
+                    "employee_id": employee_id
+                }
 
-                    try:
-                        result = create_task(task_data)
-                        st.success(
-                            f'Task "{result["title"]}" was successfully added!'
-                        )
-                        st.rerun()
+                try:
+                    result = create_task(task_data)
+                    st.success(
+                        f'Task "{result["title"]}" was successfully added!'
+                    )
+                    st.rerun()
 
-                    except Exception as error:
-                        st.error(f"Could not add task: {get_error_message(error)}")
+                except Exception as error:
+                    st.error(f"Could not add task: {get_error_message(error)}")
