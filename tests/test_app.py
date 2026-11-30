@@ -766,7 +766,7 @@ class TestStreamlitApp(unittest.TestCase):
         )
         form.selectbox[0].select("High")
         form.selectbox[1].select("Medium")
-        form.selectbox[2].select("Sarah")
+        form.selectbox[2].select("1 - Sarah")
         form.button[0].click()
 
         app = self.run_app()
@@ -896,7 +896,7 @@ class TestStreamlitApp(unittest.TestCase):
         )
         form.selectbox[1].select("Medium")
         form.selectbox[2].select("Easy")
-        form.selectbox[3].select("Alex")
+        form.selectbox[3].select("2 - Alex")
         form.selectbox[4].select("Completed")
         form.button[0].click()
 
@@ -967,7 +967,7 @@ class TestStreamlitApp(unittest.TestCase):
 
         self.assertEqual(
             form.selectbox[2].options,
-            ["Unassigned", "Sarah", "Alex"],
+            ["Unassigned", "1 - Sarah", "2 - Alex"],
         )
 
     def test_edit_task_preserves_inactive_assignee(self):
@@ -979,17 +979,100 @@ class TestStreamlitApp(unittest.TestCase):
         form = app.tabs[2].expander[0]
 
         self.assertIn(
-            "James",
+            "3 - James",
             form.selectbox[3].options,
         )
         self.assertEqual(
             form.selectbox[3].value,
-            "James",
+            "3 - James",
         )
         self.assertEqual(
             form.selectbox[4].value,
             "Completed",
         )
+
+    def test_add_task_with_duplicate_employee_names(self):
+        self.employees[1]["name"] = "Sarah"
+
+        self.mock_create_task.return_value = {
+            "title": "New task"
+        }
+
+        app = self.run_app()
+
+        form = app.tabs[2].expander[1]
+
+        self.assertEqual(
+            form.selectbox[2].options,
+            ["Unassigned", "1 - Sarah", "2 - Sarah"],
+        )
+
+        form.text_input[0].set_value("New task")
+        form.selectbox[2].select("2 - Sarah")
+        form.button[0].click()
+
+        self.run_app()
+
+        self.mock_create_task.assert_called_once()
+
+        payload = self.mock_create_task.call_args.args[0]
+
+        self.assertEqual(payload["employee_id"], 2)
+
+    def test_edit_task_with_duplicate_employee_names(self):
+        self.employees[1]["name"] = "Sarah"
+        self.tasks[0]["employee_id"] = 2
+
+        app = self.run_app()
+
+        form = app.tabs[2].expander[0]
+
+        self.assertEqual(
+            form.selectbox[3].value,
+            "2 - Sarah",
+        )
+
+        form.selectbox[3].select("1 - Sarah")
+        form.button[0].click()
+
+        self.run_app()
+
+        self.mock_update_task.assert_called_once()
+
+        task_id, payload = (
+            self.mock_update_task.call_args.args
+        )
+
+        self.assertEqual(task_id, 101)
+        self.assertEqual(payload["employee_id"], 1)
+
+    def test_employee_named_unassigned(self):
+        self.employees[1]["name"] = "Unassigned"
+
+        self.mock_create_task.return_value = {
+            "title": "New task"
+        }
+
+        app = self.run_app()
+
+        form = app.tabs[2].expander[1]
+
+        self.assertEqual(
+            form.selectbox[2].options,
+            ["Unassigned", "1 - Sarah", "2 - Unassigned"],
+        )
+
+        form.text_input[0].set_value("New task")
+        form.selectbox[2].select("2 - Unassigned")
+        form.button[0].click()
+
+        self.run_app()
+
+        self.mock_create_task.assert_called_once()
+
+        payload = self.mock_create_task.call_args.args[0]
+
+        self.assertEqual(payload["employee_id"], 2)
 
     # AI recommendation helpers
 

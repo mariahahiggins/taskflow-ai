@@ -65,8 +65,11 @@ def get_employee(employee_id):
     return dict(row) if row else None
 
 
-def add_employee(name, available_hours, experience_level):
-    with get_connection() as connection:
+def add_employee(name, available_hours, experience_level, connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as connection:
         cursor = connection.execute(
             """
             INSERT INTO employees (name, available_hours, experience_level)
@@ -148,10 +151,13 @@ def get_tasks_by_employee(employee_id):
     return tasks
 
 
-def add_task(title, estimated_hours, deadline, priority, difficulty, employee_id=None):
+def add_task(title, estimated_hours, deadline, priority, difficulty, employee_id=None, connection=None):
     validate_deadline(deadline)
 
-    with get_connection() as connection:
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as connection:
 
         if employee_id is not None:
             employee = connection.execute(
@@ -249,6 +255,8 @@ def approve_assignments(recommendations, connection=None):
         get_connection() if connection is None
         else nullcontext(connection)
     ) as connection:
+        if not connection.in_transaction:
+            connection.execute("BEGIN IMMEDIATE")
 
         for recommendation in recommendations:
             task_id = recommendation["task_id"]

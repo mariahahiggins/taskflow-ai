@@ -49,6 +49,29 @@ def setup(seed=False):
             cwd=ROOT,
             shell=False
         )
+    else:
+        print("Checking existing virtual environment...")
+
+        # Fixed executable and arguments; no shell execution.
+        result = subprocess.run( # nosec B603
+            [
+                str(VENV_PYTHON),
+                "-c",
+                "import sys; print(sys.version_info[:2] == (3, 12))",
+            ],
+            check=True,
+            cwd=ROOT,
+            shell=False,
+            capture_output=True,
+            text=True,
+        )
+
+        if result.stdout.strip() != "True":
+            raise RuntimeError(
+                "The existing virtual environment must use "
+                "Python 3.12. Remove the .venv directory and "
+                "run setup again using Python 3.12."
+            )
 
     print("Installing dependencies...")
     # Fixed executable and arguments; no user input or shell execution.

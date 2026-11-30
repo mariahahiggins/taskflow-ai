@@ -65,6 +65,7 @@ try:
             "Priority": task["priority"],
             "Difficulty": task["difficulty"],
             "Assigned To": employee_names.get(task["employee_id"], "Unassigned"),
+            "Employee ID": task["employee_id"],
             "Status": task["status"]
         }
         for task in api_tasks
@@ -763,7 +764,8 @@ with tasks_tab:
     st.dataframe(
         pd.DataFrame(st.session_state.tasks),
         width="stretch",
-        hide_index=True
+        hide_index=True,
+        column_config={"Employee ID": None}
     )
 
     # Edit tasks
@@ -826,22 +828,28 @@ with tasks_tab:
                         )
                     )
 
-                    employee_names = ["Unassigned"] + [
-                        employee["Name"]
+                    current_assignee_id = task_to_edit["Employee ID"]
+
+                    employee_options = {"Unassigned": None}
+
+                    employee_options.update({
+                        f'{employee["Employee ID"]} - {employee["Name"]}':
+                        employee["Employee ID"]
                         for employee in st.session_state.employees
                         if employee["Status"] == "Active"
-                    ]
+                        or employee["Employee ID"] == current_assignee_id
+                    })
 
-                    current_assignee = task_to_edit["Assigned To"]
-
-                    if current_assignee not in employee_names:
-                        employee_names.append(current_assignee)
+                    if current_assignee_id not in employee_options.values():
+                        employee_options[
+                            f"{current_assignee_id} - Unknown"
+                        ] = current_assignee_id
 
                     edited_employee = st.selectbox(
                         "Assigned To",
-                        employee_names,
-                        index=employee_names.index(
-                            task_to_edit["Assigned To"]
+                        list(employee_options.keys()),
+                        index=list(employee_options.values()).index(
+                            current_assignee_id
                         )
                     )
 
@@ -861,14 +869,7 @@ with tasks_tab:
                         elif edited_hours <= 0:
                             st.error("Estimated hours must be greater than zero.")
                         else:
-                            employee_id = next(
-                                (
-                                    employee["Employee ID"]
-                                    for employee in st.session_state.employees
-                                    if employee["Name"] == edited_employee
-                                ),
-                                None
-                            )
+                            employee_id = employee_options[edited_employee]
 
                             task_data = {
                                 "title": edited_title.strip(),
@@ -913,11 +914,19 @@ with tasks_tab:
                 "Difficulty", ["Easy", "Medium", "Hard"]
             )
 
-            names = ["Unassigned"] + [
-                e["Name"] for e in st.session_state.employees
-                if e["Status"] == "Active"
-            ]
-            assigned_to = st.selectbox("Assign Employee", names)
+            employee_options = {"Unassigned": None}
+
+            employee_options.update({
+                f'{employee["Employee ID"]} - {employee["Name"]}':
+                employee["Employee ID"]
+                for employee in st.session_state.employees
+                if employee["Status"] == "Active"
+            })
+
+            assigned_to = st.selectbox(
+                "Assign Employee",
+                list(employee_options.keys())
+            )
 
             submitted = st.form_submit_button("Save Task")
 
@@ -927,14 +936,7 @@ with tasks_tab:
                 elif hours <= 0:
                     st.error("Estimated hours must be greater than zero.")
                 else:
-                    employee_id = next(
-                        (
-                            employee["Employee ID"]
-                            for employee in st.session_state.employees
-                            if employee["Name"] == assigned_to
-                        ),
-                        None
-                    )
+                    employee_id = employee_options[assigned_to]
 
                     task_data = {
                         "title": title.strip(),

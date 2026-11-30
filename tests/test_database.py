@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import closing
+from contextlib import closing, contextmanager
 
 from backend import database
 
@@ -839,6 +839,51 @@ class TestDatabase(unittest.TestCase):
         )
         self.assertEqual(self.get_audit_records(), [])
 
+    def test_direct_approval_starts_transaction_before_read(self):
+        employee_id = self.add_sample_employee()
+        task_id = self.add_sample_task()
+
+        statements = []
+        original_get_connection = database.get_connection
+
+        @contextmanager
+        def traced_connection():
+            with original_get_connection() as connection:
+                connection.set_trace_callback(statements.append)
+                yield connection
+
+        with patch.object(
+            database,
+            "get_connection",
+            side_effect=traced_connection,
+        ):
+            result = database.approve_assignments([
+                {
+                    "task_id": task_id,
+                    "employee_id": employee_id,
+                }
+            ])
+
+        self.assertEqual(result, [task_id])
+
+        statements = [
+            " ".join(statement.upper().split())
+            for statement in statements
+        ]
+
+        self.assertEqual(statements[0], "BEGIN IMMEDIATE")
+        self.assertTrue(
+            statements[1].startswith(
+                "SELECT EMPLOYEE_ID FROM TASKS"
+            )
+        )
+
+        self.assertEqual(
+            database.get_task(task_id)["employee_id"],
+            employee_id,
+        )
+
+        self.assertEqual(len(self.get_audit_records()), 1)
 
 
 if __name__ == "__main__":

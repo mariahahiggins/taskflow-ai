@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import runpy
+import sqlite3
 
 from backend import init_db, database, seed_db
 
@@ -245,6 +246,63 @@ class TestDatabaseSeeding(unittest.TestCase):
             actual_assignments,
             expected_assignments,
         )
+
+    def test_employee_insertion_failure_rolls_back_seed(self):
+        """Partial employee insertion is rolled back."""
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER simulate_employee_failure
+                BEFORE INSERT ON employees
+                WHEN NEW.name = 'James'
+                BEGIN
+                    SELECT RAISE(
+                        ABORT, 'Simulated employee insertion failure'
+                    );
+                END;
+                """
+            )
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            seed_db.seed_database()
+
+        self.assertEqual(database.get_employees(), [])
+        self.assertEqual(database.get_tasks(), [])
+
+    def test_task_insertion_failure_rolls_back_entire_seed(self):
+        """Failed task insertion rolls back all sample data."""
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER simulate_task_failure
+                BEFORE INSERT ON tasks
+                WHEN NEW.title = 'Update database'
+                BEGIN
+                    SELECT RAISE(
+                        ABORT, 'Simulated task insertion failure'
+                    );
+                END;
+                """
+            )
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            seed_db.seed_database()
+
+        self.assertEqual(database.get_employees(), [])
+        self.assertEqual(database.get_tasks(), [])
+
+        # Remove the simulated failure and retry seeding.
+        with database.get_connection() as connection:
+            connection.execute(
+                "DROP TRIGGER simulate_task_failure"
+            )
+
+        seed_db.seed_database()
+
+        self.assertEqual(len(database.get_employees()), 3)
+        self.assertEqual(len(database.get_tasks()), 6)
+
+
 
 
 if __name__ == "__main__":
