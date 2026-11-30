@@ -76,6 +76,8 @@ class TestGenerateRecommendationsAPI(unittest.TestCase):
             return_value={"recommendations": recommendations}
         )
 
+    
+
     def test_valid_recommendation(self):
         employee = self.create_employee()
         task = self.create_task()
@@ -1345,6 +1347,14 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         calendar.today.return_value = date(2026, 11, 9)
         self.client = self.enterContext(TestClient(app))
 
+    def get_audit_records(self):
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM assignment_audit_log ORDER BY audit_id"
+            ).fetchall()
+
+        return [dict(row) for row in rows]
+
     def create_employee(self, **changes):
         response = self.client.post(
             "/employees",
@@ -1392,6 +1402,15 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
             self.saved_task(task)["employee_id"],
             employee["employee_id"]
         )
+        records = self.get_audit_records()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["task_id"], task["task_id"])
+        self.assertIsNone(records[0]["previous_employee_id"])
+        self.assertEqual(
+            records[0]["new_employee_id"],
+            employee["employee_id"]
+        )
+        self.assertTrue(records[0]["timestamp"])
 
     def test_approve_multiple_assignments(self):
         employee1 = self.create_employee(name="Alex Johnson")
@@ -1403,6 +1422,18 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         self.assertEqual(response.json()["updated_task_ids"], [task1["task_id"], task2["task_id"]])
         self.assertEqual(self.saved_task(task1)["employee_id"], employee1["employee_id"])
         self.assertEqual(self.saved_task(task2)["employee_id"], employee2["employee_id"])
+        records = self.get_audit_records()
+        self.assertEqual(len(records), 2)
+        self.assertEqual(
+            [
+                (record["task_id"], record["new_employee_id"])
+                for record in records
+            ],
+            [
+                (task1["task_id"], employee1["employee_id"]),
+                (task2["task_id"], employee2["employee_id"])
+            ]
+        )
 
     def test_empty_selection_rejected(self):
         response = self.approve([])
@@ -1415,6 +1446,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         response = self.approve([self.recommend(task, employee)])
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.saved_task(task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     def test_experience_warning_allows_approval(self):
         employee = self.create_employee(experience_level="Junior")
@@ -1431,6 +1463,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.saved_task(task1)["employee_id"])
         self.assertIsNone(self.saved_task(task2)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])        
 
     def test_duplicate_task_rejected(self):
         employee1 = self.create_employee(name="Alex Johnson")
@@ -1439,6 +1472,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         response = self.approve([self.recommend(task, employee1), self.recommend(task, employee2)])
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.saved_task(task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     def test_completed_task_rejected(self):
         employee = self.create_employee()
@@ -1451,6 +1485,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         response = self.approve([self.recommend(task, employee)])
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.saved_task(task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     def test_invalid_request_returns_422(self):
         response = self.client.post(
@@ -1489,6 +1524,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertIn("no longer eligible", response.json()["detail"])
         self.assertIsNone(self.saved_task(task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     def test_transaction_rolls_back_on_failure(self):
         employee = self.create_employee()
@@ -1504,6 +1540,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
             database.approve_assignments(recommendations)
         self.assertIsNone(self.saved_task(task1)["employee_id"])
         self.assertIsNone(self.saved_task(task2)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     def test_approval_preserves_other_task_fields(self):
         employee = self.create_employee()
@@ -1542,6 +1579,7 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         response = self.approve([recommendation])
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.saved_task(task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     def test_inactive_employee_approval_rejected(self):
         employee = self.create_employee()
@@ -1554,6 +1592,86 @@ class TestApproveRecommendationsAPI(unittest.TestCase):
         response = self.approve([self.recommend(task, employee)])
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.saved_task(task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
+
+    def test_api_audit_failure_rolls_back_entire_approval(self):
+        employee = self.create_employee()
+        task1 = self.create_task(title="First task", estimated_hours=5)
+        task2 = self.create_task(title="Second task", estimated_hours=5)
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER simulate_audit_failure
+                BEFORE INSERT ON assignment_audit_log
+                WHEN (SELECT COUNT(*) FROM assignment_audit_log) > 0
+                BEGIN
+                    SELECT RAISE(ABORT, 'Simulated audit failure');
+                END;
+                """
+            )
+        response = self.approve([
+            self.recommend(task1, employee),
+            self.recommend(task2, employee)
+        ])
+        self.assertEqual(response.status_code, 400)
+        self.assertIsNone(self.saved_task(task1)["employee_id"])
+        self.assertIsNone(self.saved_task(task2)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
+
+    def test_final_validation_runs_inside_transaction(self):
+        employee = self.create_employee()
+        task = self.create_task()
+        original_get_employees = database.get_employees
+        original_get_tasks = database.get_tasks
+        original_approve = database.approve_assignments
+        with (
+            patch.object(
+                database,
+                "get_employees",
+                wraps=original_get_employees
+            ) as read_employees,
+            patch.object(
+                database,
+                "get_tasks",
+                wraps=original_get_tasks
+            ) as read_tasks,
+            patch.object(
+                database,
+                "approve_assignments",
+                wraps=original_approve
+            ) as save_assignments,
+            patch(
+                "backend.assignment.evaluate_selected_changes"
+            ) as evaluate
+        ):
+            def verify_transaction(*args, **kwargs):
+                connection = read_employees.call_args.kwargs["connection"]
+                self.assertTrue(connection.in_transaction)
+                self.assertIs(
+                    read_tasks.call_args.kwargs["connection"],
+                    connection
+                )
+                with closing(
+                    sqlite3.connect(self.database_path, timeout=0)
+                ) as competing_connection:
+                    with self.assertRaises(sqlite3.OperationalError):
+                        competing_connection.execute("BEGIN IMMEDIATE")
+                return {"can_commit": True}
+            evaluate.side_effect = verify_transaction
+            response = self.approve([
+                self.recommend(task, employee)
+            ])
+            self.assertEqual(response.status_code, 200, response.text)
+            evaluate.assert_called_once()
+            self.assertIs(
+                save_assignments.call_args.kwargs["connection"],
+                read_employees.call_args.kwargs["connection"]
+            )
+        self.assertEqual(
+            self.saved_task(task)["employee_id"],
+            employee["employee_id"]
+        )
+        self.assertEqual(len(self.get_audit_records()), 1)
 
 
 if __name__ == "__main__":

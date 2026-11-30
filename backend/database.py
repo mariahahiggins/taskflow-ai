@@ -3,6 +3,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from datetime import date
 import re
+from contextlib import nullcontext
 
 DATABASE_PATH = Path(__file__).resolve().parent / "taskflow.db"
 
@@ -30,8 +31,11 @@ def get_connection():
     finally:
         connection.close()
 
-def get_employees(status=None):
-    with get_connection() as connection:
+def get_employees(status=None, connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as connection:
         if status is None:
             cursor = connection.execute(
                 "SELECT * FROM employees"
@@ -109,8 +113,11 @@ def update_employee(employee_id, name, available_hours, experience_level, status
     return True
 
 
-def get_tasks():
-    with get_connection() as connection:
+def get_tasks(connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as connection:
         cursor = connection.execute(
             "SELECT * FROM tasks"
         )
@@ -237,9 +244,25 @@ def update_task(task_id, title, estimated_hours, deadline, priority, difficulty,
     return updated
 
 
-def approve_assignments(recommendations):
-    with get_connection() as connection:
+def approve_assignments(recommendations, connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as connection:
+
         for recommendation in recommendations:
+            task_id = recommendation["task_id"]
+            employee_id = recommendation["employee_id"]
+
+            previous_task = connection.execute(
+                """
+                SELECT employee_id
+                FROM tasks
+                WHERE task_id = ?
+                """,
+                (task_id,)
+            ).fetchone()
+
             cursor = connection.execute(
                 """
                 UPDATE tasks
@@ -253,17 +276,28 @@ def approve_assignments(recommendations):
                         AND status = 'Active'
                   )
                 """,
-                (
-                    recommendation["employee_id"],
-                    recommendation["task_id"],
-                    recommendation["employee_id"]
-                )
+                (employee_id, task_id, employee_id)
             )
 
             if cursor.rowcount != 1:
                 raise ValueError(
-                    f"Task {recommendation['task_id']} or employee "
+                    f"Task {task_id} or employee "
                     "is no longer eligible."
+                )
+
+            previous_employee_id = previous_task["employee_id"]
+
+            if previous_employee_id != employee_id:
+                connection.execute(
+                    """
+                    INSERT INTO assignment_audit_log (
+                        task_id,
+                        previous_employee_id,
+                        new_employee_id
+                    )
+                    VALUES (?, ?, ?)
+                    """,
+                    (task_id, previous_employee_id, employee_id)
                 )
 
     return [item["task_id"] for item in recommendations]

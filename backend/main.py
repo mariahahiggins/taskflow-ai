@@ -399,29 +399,35 @@ def approve_recommendations(request: SelectedChangesRequest):
             detail="No recommendations selected for approval."
         )
 
-    employees = database.get_employees()
-    tasks = database.get_tasks()
+    with database.get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
 
-    evaluation = assignment.evaluate_selected_changes(
-        employees,
-        tasks,
-        selected_recommendations,
-        today,
-    )
+        employees = database.get_employees(connection=connection)
+        tasks = database.get_tasks(connection=connection)
 
-    if not evaluation["can_commit"]:
-        raise HTTPException(
-            status_code=400,
-            detail="Selected recommendations failed validation."
+        evaluation = assignment.evaluate_selected_changes(
+            employees,
+            tasks,
+            selected_recommendations,
+            today,
         )
 
-    try:
-        updated_task_ids = database.approve_assignments(selected_recommendations)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail=str(exc)
-        ) from exc
+        if not evaluation["can_commit"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Selected recommendations failed validation."
+            )
+
+        try:
+            updated_task_ids = database.approve_assignments(
+                selected_recommendations,
+                connection=connection
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=str(exc)
+            ) from exc
 
     return {
         "message": "Selected task assignments approved successfully.",
