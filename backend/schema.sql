@@ -32,3 +32,17 @@ CREATE TABLE IF NOT EXISTS tasks (
     FOREIGN KEY (employee_id)
         REFERENCES employees(employee_id)
 );
+
+CREATE TABLE IF NOT EXISTS assignment_audit_log (
+    audit_id INTEGER PRIMARY KEY,
+    task_id INTEGER NOT NULL,
+    previous_employee_id INTEGER,
+    new_employee_id INTEGER NOT NULL,
+    timestamp TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (task_id)
+        REFERENCES tasks(task_id),
+    FOREIGN KEY (previous_employee_id)
+        REFERENCES employees(employee_id),
+    FOREIGN KEY (new_employee_id)
+        REFERENCES employees(employee_id)
+);

@@ -1,11 +1,11 @@
 """Automated tests for the TaskFlow AI setup script."""
 
+import runpy
 import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch, call
-import runpy
+from unittest.mock import call, patch
 
 import setup
 
@@ -71,9 +71,11 @@ class TestSetup(unittest.TestCase):
         )
 
     def test_reuses_existing_virtual_environment(self):
-        """Setup does not recreate an existing virtual environment."""
+        """Setup reuses a supported virtual environment."""
         self.venv.mkdir()
         self.venv_python.touch()
+
+        self.mock_run.return_value.stdout = "True\n"
 
         setup.setup()
 
@@ -88,6 +90,54 @@ class TestSetup(unittest.TestCase):
             create_command,
             self.mock_run.call_args_list,
         )
+
+        self.mock_run.assert_any_call(
+            [
+                str(self.venv_python),
+                "-c",
+                "import sys; print(sys.version_info[:2] == (3, 12))",
+            ],
+            check=True,
+            cwd=self.root,
+            shell=False,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertTrue(self.env_file.exists())
+
+    def test_rejects_unsupported_virtual_environment(self):
+        """An incompatible environment prevents installation."""
+        self.venv.mkdir()
+        self.venv_python.touch()
+
+        self.mock_run.return_value.stdout = "False\n"
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "The existing virtual environment must use Python 3.12",
+        ):
+            setup.setup()
+
+        self.assertEqual(self.mock_run.call_count, 1)
+        self.assertFalse(self.env_file.exists())
+        self.assertTrue(self.venv_python.exists())
+
+    def test_stops_when_virtual_environment_check_fails(self):
+        """A failed interpreter check prevents installation."""
+        self.venv.mkdir()
+        self.venv_python.touch()
+
+        self.mock_run.side_effect = subprocess.CalledProcessError(
+            returncode=1,
+            cmd="virtual environment version check",
+        )
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            setup.setup()
+
+        self.assertEqual(self.mock_run.call_count, 1)
+        self.assertFalse(self.env_file.exists())
 
     def test_installs_dependencies(self):
         """Setup installs dependencies using the virtual environment."""
@@ -429,12 +479,11 @@ class TestMain(unittest.TestCase):
         with patch(
             "sys.argv",
             [str(setup.ROOT / "setup.py")],
-        ):
-            with self.assertRaises(SystemExit) as context:
-                runpy.run_path(
-                    str(setup.ROOT / "setup.py"),
-                    run_name="__main__",
-                )
+        ), self.assertRaises(SystemExit) as context:
+            runpy.run_path(
+                str(setup.ROOT / "setup.py"),
+                run_name="__main__",
+            )
 
         self.assertEqual(context.exception.code, 1)
         mock_run.assert_not_called()

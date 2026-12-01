@@ -1,9 +1,10 @@
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import Mock, patch
 
 import requests
 
 from frontend import api_client
+
 
 class TestAPIClient(unittest.TestCase):
     """Test HTTP requests made by the shared frontend API client."""

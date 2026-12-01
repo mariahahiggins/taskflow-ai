@@ -1,11 +1,11 @@
 """Safely reset the TaskFlow AI database."""
 
+import os
 import sqlite3
 import sys
-from pathlib import Path
 from contextlib import closing
+from pathlib import Path
 from tempfile import TemporaryDirectory
-import os
 
 backend_dir = Path(__file__).resolve().parent
 database_path = backend_dir / "taskflow.db"

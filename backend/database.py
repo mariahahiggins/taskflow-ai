@@ -1,8 +1,8 @@
-import sqlite3
-from pathlib import Path
-from contextlib import contextmanager
-from datetime import date
 import re
+import sqlite3
+from contextlib import contextmanager, nullcontext
+from datetime import date
+from pathlib import Path
 
 DATABASE_PATH = Path(__file__).resolve().parent / "taskflow.db"
 
@@ -30,17 +30,20 @@ def get_connection():
     finally:
         connection.close()
 
-def get_employees(status=None):
-    with get_connection() as connection:
+def get_employees(status=None, connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as conn:
         if status is None:
-            cursor = connection.execute(
+            cursor = conn.execute(
                 "SELECT * FROM employees"
             )
         else:
             if status not in ("Active", "Inactive"):
                 raise ValueError("Invalid employee status.")
 
-            cursor = connection.execute(
+            cursor = conn.execute(
                 "SELECT * FROM employees WHERE status = ?",
                 (status,)
             )
@@ -61,9 +64,12 @@ def get_employee(employee_id):
     return dict(row) if row else None
 
 
-def add_employee(name, available_hours, experience_level):
-    with get_connection() as connection:
-        cursor = connection.execute(
+def add_employee(name, available_hours, experience_level, connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as conn:
+        cursor = conn.execute(
             """
             INSERT INTO employees (name, available_hours, experience_level)
             VALUES (?, ?, ?)
@@ -109,9 +115,12 @@ def update_employee(employee_id, name, available_hours, experience_level, status
     return True
 
 
-def get_tasks():
-    with get_connection() as connection:
-        cursor = connection.execute(
+def get_tasks(connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as conn:
+        cursor = conn.execute(
             "SELECT * FROM tasks"
         )
         tasks = [dict(row) for row in cursor.fetchall()]
@@ -141,13 +150,16 @@ def get_tasks_by_employee(employee_id):
     return tasks
 
 
-def add_task(title, estimated_hours, deadline, priority, difficulty, employee_id=None):
+def add_task(title, estimated_hours, deadline, priority, difficulty, employee_id=None, connection=None):
     validate_deadline(deadline)
 
-    with get_connection() as connection:
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as conn:
 
         if employee_id is not None:
-            employee = connection.execute(
+            employee = conn.execute(
                 """
                 SELECT status
                 FROM employees
@@ -162,7 +174,7 @@ def add_task(title, estimated_hours, deadline, priority, difficulty, employee_id
             if employee["status"] != "Active":
                 raise ValueError("Cannot assign a task to an inactive employee.")
 
-        cursor = connection.execute(
+        cursor = conn.execute(
             """
             INSERT INTO tasks (
                 title, estimated_hours, deadline,
@@ -237,10 +249,28 @@ def update_task(task_id, title, estimated_hours, deadline, priority, difficulty,
     return updated
 
 
-def approve_assignments(recommendations):
-    with get_connection() as connection:
+def approve_assignments(recommendations, connection=None):
+    with (
+        get_connection() if connection is None
+        else nullcontext(connection)
+    ) as conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+
         for recommendation in recommendations:
-            cursor = connection.execute(
+            task_id = recommendation["task_id"]
+            employee_id = recommendation["employee_id"]
+
+            previous_task = conn.execute(
+                """
+                SELECT employee_id
+                FROM tasks
+                WHERE task_id = ?
+                """,
+                (task_id,)
+            ).fetchone()
+
+            cursor = conn.execute(
                 """
                 UPDATE tasks
                 SET employee_id = ?
@@ -253,17 +283,28 @@ def approve_assignments(recommendations):
                         AND status = 'Active'
                   )
                 """,
-                (
-                    recommendation["employee_id"],
-                    recommendation["task_id"],
-                    recommendation["employee_id"]
-                )
+                (employee_id, task_id, employee_id)
             )
 
             if cursor.rowcount != 1:
                 raise ValueError(
-                    f"Task {recommendation['task_id']} or employee "
+                    f"Task {task_id} or employee "
                     "is no longer eligible."
+                )
+
+            previous_employee_id = previous_task["employee_id"]
+
+            if previous_employee_id != employee_id:
+                conn.execute(
+                    """
+                    INSERT INTO assignment_audit_log (
+                        task_id,
+                        previous_employee_id,
+                        new_employee_id
+                    )
+                    VALUES (?, ?, ?)
+                    """,
+                    (task_id, previous_employee_id, employee_id)
                 )
 
     return [item["task_id"] for item in recommendations]

@@ -1,16 +1,18 @@
 import json
 import unittest
-from unittest.mock import patch, MagicMock
 from datetime import date
+from unittest.mock import MagicMock, patch
+
 from pydantic import ValidationError
 
-from backend.models import MAX_SQLITE_ID
 from backend.ai_integration import (
-    format_task_information,
-    find_unresolved_tasks,
     evaluate_ai_batch,
-    generate_task_recommendations
+    find_unresolved_tasks,
+    format_task_information,
+    generate_task_recommendations,
 )
+from backend.models import MAX_SQLITE_ID
+
 
 class TestFormatTaskInformation(unittest.TestCase):
     def setUp(self):
@@ -764,14 +766,13 @@ class TestGenerateTaskRecommendations(unittest.TestCase):
                 with patch(
                     "backend.ai_integration.os.getenv",
                     return_value=api_key,
+                ), self.assertRaisesRegex(
+                    ValueError,
+                    "GEMINI_API_KEY is missing",
                 ):
-                    with self.assertRaisesRegex(
-                        ValueError,
-                        "GEMINI_API_KEY is missing",
-                    ):
-                        generate_task_recommendations(
-                            self.task_information
-                        )
+                    generate_task_recommendations(
+                        self.task_information
+                    )
 
                 mock_client.assert_not_called()
 

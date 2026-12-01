@@ -3,9 +3,9 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing, contextmanager
 from pathlib import Path
 from unittest.mock import patch
-from contextlib import closing
 
 from backend import database
 
@@ -47,6 +47,14 @@ class TestDatabase(unittest.TestCase):
         return database.add_task(
             title, hours, deadline, priority, difficulty, employee_id
         )
+
+    def get_audit_records(self):
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM assignment_audit_log ORDER BY audit_id"
+            ).fetchall()
+
+        return [dict(row) for row in rows]
 
     # EMPLOYEE READ OPERATIONS
 
@@ -193,9 +201,8 @@ class TestDatabase(unittest.TestCase):
 
     def test_get_employees_rejects_invalid_status(self):
         for status in ("Deleted", "active", "", 123):
-            with self.subTest(status=status):
-                with self.assertRaises(ValueError):
-                    database.get_employees(status=status)
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                database.get_employees(status=status)
 
     def test_deactivate_employee_preserves_record(self):
         employee_id = self.add_sample_employee()
@@ -565,6 +572,7 @@ class TestDatabase(unittest.TestCase):
             ])
         self.assertIsNone(database.get_task(first_task)["employee_id"])
         self.assertIsNone(database.get_task(second_task)["employee_id"])
+        self.assertEqual(self.get_audit_records(), [])
 
     # CONSTRAINTS AND ERROR HANDLING
 
@@ -707,6 +715,174 @@ class TestDatabase(unittest.TestCase):
         self.assertEqual(database.get_employees(), [])
         with self.assertRaises(sqlite3.ProgrammingError):
             connection.execute("SELECT 1")
+
+    def test_approval_logs_initial_assignment(self):
+        employee_id = self.add_sample_employee()
+        task_id = self.add_sample_task()
+
+        updated_ids = database.approve_assignments([
+            {"task_id": task_id, "employee_id": employee_id}
+        ])
+
+        self.assertEqual(updated_ids, [task_id])
+        self.assertEqual(
+            database.get_task(task_id)["employee_id"],
+            employee_id
+        )
+
+        records = self.get_audit_records()
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["task_id"], task_id)
+        self.assertIsNone(records[0]["previous_employee_id"])
+        self.assertEqual(records[0]["new_employee_id"], employee_id)
+        self.assertTrue(records[0]["timestamp"])
+
+    def test_approval_logs_reassignment(self):
+        first_employee = self.add_sample_employee("Sarah")
+        second_employee = self.add_sample_employee("James")
+
+        task_id = self.add_sample_task(
+            employee_id=first_employee
+        )
+
+        database.approve_assignments([
+            {"task_id": task_id, "employee_id": second_employee}
+        ])
+
+        records = self.get_audit_records()
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["task_id"], task_id)
+        self.assertEqual(
+            records[0]["previous_employee_id"], first_employee
+        )
+        self.assertEqual(
+            records[0]["new_employee_id"], second_employee
+        )
+        self.assertEqual(
+            database.get_task(task_id)["employee_id"],
+            second_employee
+        )
+
+    def test_approval_logs_multiple_assignments(self):
+        employee_id = self.add_sample_employee()
+        first_task = self.add_sample_task("First")
+        second_task = self.add_sample_task("Second")
+
+        updated_ids = database.approve_assignments([
+            {"task_id": first_task, "employee_id": employee_id},
+            {"task_id": second_task, "employee_id": employee_id}
+        ])
+
+        records = self.get_audit_records()
+
+        self.assertEqual(updated_ids, [first_task, second_task])
+        self.assertEqual(len(records), 2)
+        self.assertEqual(
+            [record["task_id"] for record in records],
+            [first_task, second_task]
+        )
+
+        for record in records:
+            self.assertIsNone(record["previous_employee_id"])
+            self.assertEqual(record["new_employee_id"], employee_id)
+            self.assertEqual(
+                database.get_task(record["task_id"])["employee_id"],
+                employee_id
+            )
+
+    def test_same_employee_approval_does_not_create_audit_record(self):
+        employee_id = self.add_sample_employee()
+        task_id = self.add_sample_task(employee_id=employee_id)
+
+        updated_ids = database.approve_assignments([
+            {"task_id": task_id, "employee_id": employee_id}
+        ])
+
+        self.assertEqual(updated_ids, [task_id])
+        self.assertEqual(
+            database.get_task(task_id)["employee_id"],
+            employee_id
+        )
+        self.assertEqual(self.get_audit_records(), [])
+
+    def test_audit_failure_rolls_back_entire_approval(self):
+        employee_id = self.add_sample_employee()
+        first_task = self.add_sample_task("First")
+        second_task = self.add_sample_task("Second")
+
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                CREATE TRIGGER simulate_audit_failure
+                BEFORE INSERT ON assignment_audit_log
+                WHEN (SELECT COUNT(*) FROM assignment_audit_log) > 0
+                BEGIN
+                    SELECT RAISE(ABORT, 'Simulated audit failure');
+                END;
+                """
+            )
+
+        with self.assertRaises(sqlite3.IntegrityError):
+            database.approve_assignments([
+                {"task_id": first_task, "employee_id": employee_id},
+                {"task_id": second_task, "employee_id": employee_id}
+            ])
+
+        self.assertIsNone(
+            database.get_task(first_task)["employee_id"]
+        )
+        self.assertIsNone(
+            database.get_task(second_task)["employee_id"]
+        )
+        self.assertEqual(self.get_audit_records(), [])
+
+    def test_direct_approval_starts_transaction_before_read(self):
+        employee_id = self.add_sample_employee()
+        task_id = self.add_sample_task()
+
+        statements = []
+        original_get_connection = database.get_connection
+
+        @contextmanager
+        def traced_connection():
+            with original_get_connection() as connection:
+                connection.set_trace_callback(statements.append)
+                yield connection
+
+        with patch.object(
+            database,
+            "get_connection",
+            side_effect=traced_connection,
+        ):
+            result = database.approve_assignments([
+                {
+                    "task_id": task_id,
+                    "employee_id": employee_id,
+                }
+            ])
+
+        self.assertEqual(result, [task_id])
+
+        statements = [
+            " ".join(statement.upper().split())
+            for statement in statements
+        ]
+
+        self.assertEqual(statements[0], "BEGIN IMMEDIATE")
+        self.assertTrue(
+            statements[1].startswith(
+                "SELECT EMPLOYEE_ID FROM TASKS"
+            )
+        )
+
+        self.assertEqual(
+            database.get_task(task_id)["employee_id"],
+            employee_id,
+        )
+
+        self.assertEqual(len(self.get_audit_records()), 1)
 
 
 if __name__ == "__main__":
