@@ -253,6 +253,10 @@ After a successful approval response, the frontend clears temporary selections a
 
 *Reviewing selected changes that are ready for final approval.*
 
+![Updated Dashboard after assignment approval](images/user_manual/approval-2.png)
+
+*Updated employee workloads and task assignments after successful approval.*
+
 ## 7. Handle common problems
 
 | Situation | Action |
