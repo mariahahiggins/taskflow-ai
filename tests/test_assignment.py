@@ -1,22 +1,21 @@
 import unittest
-
 from datetime import date
-
 from unittest.mock import patch
 
 from backend.assignment import (
-    find_assignment_records,
-    validate_assignment_records,
-    validate_experience,
-    validate_deadline_capacity,
     compare_fairness,
-    validate_fairness,
+    evaluate_individual_recommendation,
+    evaluate_selected_changes,
+    find_assignment_records,
     find_duplicate_task_ids,
     simulate_recommendations,
+    validate_assignment_records,
+    validate_deadline_capacity,
+    validate_experience,
+    validate_fairness,
     validate_recommendations,
-    evaluate_selected_changes,
-    evaluate_individual_recommendation
 )
+
 
 class TestAssignmentRecords(unittest.TestCase):
     def setUp(self):

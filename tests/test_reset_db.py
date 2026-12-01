@@ -1,16 +1,16 @@
 """Automated tests for safe database resetting."""
 
+import os
 import runpy
 import sqlite3
+import stat
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from contextlib import closing
-import os
-import stat
 
-from backend import init_db, database, reset_db
+from backend import database, init_db, reset_db
 
 
 class TestDatabaseReset(unittest.TestCase):
@@ -123,9 +123,8 @@ class TestDatabaseReset(unittest.TestCase):
 
         with patch.object(
             reset_db, "schema_path", missing_schema
-        ):
-            with self.assertRaises(FileNotFoundError):
-                reset_db.reset_database()
+        ), self.assertRaises(FileNotFoundError):
+            reset_db.reset_database()
 
         self.assertEqual(
             self.db_path.read_bytes(), original_data
@@ -146,9 +145,8 @@ class TestDatabaseReset(unittest.TestCase):
 
         with patch.object(
             reset_db, "schema_path", invalid_schema
-        ):
-            with self.assertRaises(sqlite3.OperationalError):
-                reset_db.reset_database()
+        ), self.assertRaises(sqlite3.OperationalError):
+            reset_db.reset_database()
 
         self.assertEqual(
             self.db_path.read_bytes(), original_data
@@ -163,9 +161,8 @@ class TestDatabaseReset(unittest.TestCase):
             side_effect=sqlite3.OperationalError(
                 "Connection failed."
             ),
-        ):
-            with self.assertRaises(sqlite3.OperationalError):
-                reset_db.reset_database()
+        ), self.assertRaises(sqlite3.OperationalError):
+            reset_db.reset_database()
 
         self.assertEqual(
             self.db_path.read_bytes(), original_data
@@ -179,9 +176,8 @@ class TestDatabaseReset(unittest.TestCase):
             Path,
             "replace",
             side_effect=PermissionError("Access denied."),
-        ):
-            with self.assertRaises(PermissionError):
-                reset_db.reset_database()
+        ), self.assertRaises(PermissionError):
+            reset_db.reset_database()
 
         self.assertEqual(
             self.db_path.read_bytes(), original_data
@@ -202,9 +198,8 @@ class TestDatabaseReset(unittest.TestCase):
             Path,
             "replace",
             side_effect=PermissionError("Access denied."),
-        ):
-            with self.assertRaises(PermissionError):
-                reset_db.reset_database()
+        ), self.assertRaises(PermissionError):
+            reset_db.reset_database()
 
         self.assertEqual(
             set(Path(self.temp_dir.name).iterdir()),

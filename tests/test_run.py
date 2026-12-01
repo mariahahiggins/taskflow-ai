@@ -1,12 +1,12 @@
 """Automated tests for the TaskFlow AI application launcher."""
 
+import runpy
 import subprocess
 import unittest
+from http.client import HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import MagicMock, patch, call
-from http.client import HTTPException
-import runpy
+from unittest.mock import MagicMock, call, patch
 
 import run
 

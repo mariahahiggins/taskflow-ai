@@ -1,11 +1,12 @@
 import unittest
 
 from backend.fairness import (
+    calculate_team_fairness,
     calculate_utilization_spread,
-    count_high_priority_tasks,
     count_difficult_tasks,
-    calculate_team_fairness
+    count_high_priority_tasks,
 )
+
 
 class TestUtilizationSpread(unittest.TestCase):
     def setUp(self):

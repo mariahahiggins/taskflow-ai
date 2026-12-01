@@ -1,37 +1,36 @@
 """FastAPI endpoints for the local TaskFlow AI prototype."""
 
-import sqlite3
 import json
-import httpx
+import sqlite3
 from datetime import date
 from pathlib import Path as FilePath
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path, Request, status
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-
-from pydantic import ValidationError
+from fastapi.responses import JSONResponse
 from google.genai import errors as genai_errors
+from pydantic import ValidationError
 
-from backend import database, workload, assignment, ai_integration
+from backend import ai_integration, assignment, database, workload
 from backend.models import (
     MAX_SQLITE_ID,
+    ApprovalResponse,
     EmployeeCreate,
     EmployeeResponse,
     EmployeeUpdate,
     EmployeeWorkloadResponse,
+    GeneratedRecommendations,
+    IndividualPreviewRequest,
+    IndividualPreviewResponse,
+    RecommendationBatchResponse,
+    SelectedChangesRequest,
+    SelectedChangesResponse,
     TaskCreate,
     TaskResponse,
     TaskUpdate,
     TeamWorkloadResponse,
-    RecommendationBatchResponse,
-    IndividualPreviewRequest,
-    IndividualPreviewResponse,
-    SelectedChangesRequest,
-    SelectedChangesResponse,
-    ApprovalResponse,
-    GeneratedRecommendations
 )
 
 app = FastAPI(
@@ -399,29 +398,35 @@ def approve_recommendations(request: SelectedChangesRequest):
             detail="No recommendations selected for approval."
         )
 
-    employees = database.get_employees()
-    tasks = database.get_tasks()
+    with database.get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
 
-    evaluation = assignment.evaluate_selected_changes(
-        employees,
-        tasks,
-        selected_recommendations,
-        today,
-    )
+        employees = database.get_employees(connection=connection)
+        tasks = database.get_tasks(connection=connection)
 
-    if not evaluation["can_commit"]:
-        raise HTTPException(
-            status_code=400,
-            detail="Selected recommendations failed validation."
+        evaluation = assignment.evaluate_selected_changes(
+            employees,
+            tasks,
+            selected_recommendations,
+            today,
         )
 
-    try:
-        updated_task_ids = database.approve_assignments(selected_recommendations)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail=str(exc)
-        ) from exc
+        if not evaluation["can_commit"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Selected recommendations failed validation."
+            )
+
+        try:
+            updated_task_ids = database.approve_assignments(
+                selected_recommendations,
+                connection=connection
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=str(exc)
+            ) from exc
 
     return {
         "message": "Selected task assignments approved successfully.",

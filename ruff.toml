@@ -1,0 +1,15 @@
+target-version = "py312"
+line-length = 88
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "SIM", "BLE", "PLR1704", "TRY004"]
+
+ignore = [
+    "SIM117",  # Allow nested context managers for readability.
+]
+
+[lint.per-file-ignores]
+"backend/ai_integration.py" = ["BLE001"]  # AI revision fallback.
+"frontend/app.py" = ["BLE001"]           # User-facing error handling.
+"backend/database.py" = ["TRY004"]       # Preserve validation exception contract.
+"tests/test_workload.py" = ["E402"]      # Existing import path configuration.

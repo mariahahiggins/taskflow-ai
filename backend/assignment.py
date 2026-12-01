@@ -58,12 +58,11 @@ def validate_experience(employee, task):
                 "Junior employee assigned a Medium task."
             )
 
-    elif experience == "Mid":
-        if difficulty == "Hard":
-            warnings.append(
-                "Mid employee assigned a Hard task."
-            )
-
+    elif experience == "Mid" and difficulty == "Hard":
+        warnings.append(
+            "Mid employee assigned a Hard task."
+        )
+        
     return errors, warnings
 
 

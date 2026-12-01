@@ -1,12 +1,10 @@
 """Request and response data contracts for the TaskFlow AI API."""
 
 import re
-
 from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-
 
 # Maximum positive integer supported by SQLite.
 MAX_SQLITE_ID = 2**63 - 1
