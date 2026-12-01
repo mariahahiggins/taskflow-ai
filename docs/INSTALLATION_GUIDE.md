@@ -1,6 +1,6 @@
 # TaskFlow AI Installation Guide
 
-This guide covers installation, optional sample data, Gemini configuration, startup, shutdown, and common installation problems on macOS, Linux, and Windows PowerShell.
+This guide covers installation, optional sample data, Gemini configuration, startup, shutdown, database maintenance, and troubleshooting on macOS, Linux, and Windows PowerShell.
 
 ## 1. Prerequisites
 
@@ -53,7 +53,7 @@ The requirements file includes `--prefer-binary`, which asks pip to prefer avail
 
 ## 2. Automatic setup
 
-If the project already has a `.venv` directory, check its Python version before setup. The script reuses an existing virtual environment without checking its interpreter version. See [troubleshooting](#troubleshooting) if that environment was created with another Python version.
+If the project already has a `.venv` directory, the setup script checks its Python version before reusing it. If the existing virtual environment does not use Python 3.12, setup stops without automatically replacing it. See [troubleshooting](#troubleshooting) for instructions on replacing an incompatible virtual environment.
 
 ### Standard installation
 
@@ -74,9 +74,9 @@ py -3.12 setup.py
 The script performs these steps in order:
 
 1. Verifies that the interpreter running setup is Python 3.12.
-2. Creates `.venv` if its expected Python executable does not exist.
+2. Creates `.venv` if its expected Python executable does not exist, or verifies that the existing virtual environment uses Python 3.12.
 3. Installs the packages in `requirements.txt` using the virtual environment's Python.
-4. Runs `backend.init_db` using that environment to initialize SQLite.
+4. Runs `backend.init_db` using that environment to initialize SQLite without removing existing data.
 5. If requested, runs `backend.seed_db` to load sample employees and tasks.
 6. Copies `backend/.env.example` to `backend/.env` if `.env` does not already exist.
 
@@ -106,7 +106,13 @@ python3.12 setup.py --seed
 py -3.12 setup.py --seed
 ```
 
-Sample tasks may contain fixed deadlines. Before demonstrating a new recommendation, create or update a sample task with a future deadline.
+The seeded installation creates three sample employees and six sample tasks. Task deadlines are calculated relative to the date the sample data is created.
+
+The sample records demonstrate different employee experience levels, availability, task priorities, difficulty levels, overdue deadlines, and unassigned work.
+
+Seeding is skipped if the database already contains employee or task records. Existing records are not overwritten or duplicated.
+
+Sample data is optional and is intended for demonstration and testing.
 
 ## 3. Configure Gemini
 
@@ -119,6 +125,8 @@ GEMINI_API_KEY=your_key_here
 ```
 
 Replace `your_key_here` with the key for your Gemini account. See the [Gemini API key guide](https://ai.google.dev/gemini-api/docs/api-key).
+
+Do not enter your API key in `backend/.env.example`. This file is a template tracked in version control. Enter your key in the generated `backend/.env` file instead.
 
 Keep the file local and exclude API keys from commits, screenshots, reports, and distribution packages. Use sample records because generating recommendations sends employee, task, and workload information to Gemini.
 
@@ -214,43 +222,11 @@ With the launcher running:
 5. If Gemini is configured, generate recommendations, review their impact, and approve a valid selected change.
 6. Confirm the approved assignment in Tasks after refresh.
 
-Keep screenshots and test outcomes with the team's testing evidence. An unperformed check should remain marked as pending.
-
 ### Run automated tests
 
-From the project root after setup:
+After installation, the automated test suite can be run to verify application functionality without starting the application services or configuring a Gemini API key.
 
-**macOS and Linux**
-
-```sh
-.venv/bin/python -m unittest discover -s tests -v
-```
-
-**Windows PowerShell**
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-The existing README describes the tests as using temporary databases and mocked Gemini responses, allowing them to run without live application services or a Gemini key.
-
-Coverage is included in `requirements.txt`. To collect a local coverage result:
-
-**macOS and Linux**
-
-```sh
-.venv/bin/python -m coverage run -m unittest discover -s tests -v
-.venv/bin/python -m coverage report -m
-```
-
-**Windows PowerShell**
-
-```powershell
-.\.venv\Scripts\python.exe -m coverage run -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m coverage report -m
-```
-
-Local coverage can differ from CI if the workflow uses different source filters or coverage options. Use the workflow configuration when reproducing the reported CI percentage.
+For automated testing commands, code coverage instructions, and security checks, see the [Testing Guide](TESTING_GUIDE.md).
 
 ## 7. Manual setup and separate service startup
 
@@ -322,13 +298,101 @@ The existing application configuration uses the local backend address. When manu
 
 With separately started services, press **Ctrl+C** in each terminal to stop its service.
 
+## 8. Database maintenance
+
+TaskFlow AI stores application data in `backend/taskflow.db`. This database contains employee records, task records, assignments, and approved AI assignment audit records.
+
+The database persists between application sessions. Closing or restarting the application does not remove saved records.
+
+Stop the application before performing database maintenance.
+
+### Initialize the database
+
+The database initialization script creates the required tables without removing existing records. It runs automatically during setup but can also be executed separately.
+
+**macOS and Linux**
+
+```sh
+.venv/bin/python -m backend.init_db
+```
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.init_db
+```
+
+This command can also be used to create missing tables when updating an existing installation.
+
+### Load sample data
+
+Sample employees and tasks can be added after installation using the seed script.
+
+**macOS and Linux**
+
+```sh
+.venv/bin/python -m backend.seed_db
+```
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.seed_db
+```
+
+The script creates three sample employees and six sample tasks. If employee or task records already exist, seeding is skipped.
+
+Sample records are inserted within a database transaction to prevent partially populated sample data if an insertion fails.
+
+### Back up the database
+
+To preserve local application data:
+
+1. Stop the application and close any external database tools.
+2. Locate `backend/taskflow.db`.
+3. Copy the database file to a secure backup location outside the repository.
+
+Keep database backups out of version control.
+
+### Reset the database
+
+**Warning:** Resetting the database permanently removes all employee records, task records, assignments, and assignment audit records unless a backup has been created.
+
+Stop the application and back up any data that needs to be preserved before resetting the database.
+
+**macOS and Linux**
+
+```sh
+.venv/bin/python -m backend.reset_db
+```
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.reset_db
+```
+
+When prompted, type `RESET` to confirm the operation. Entering any other value cancels the reset.
+
+The reset script creates a replacement database using `schema.sql` before replacing the existing database.
+
+Successful reset prints:
+
+```text
+TaskFlow AI database reset successfully!
+```
+
+The reset database contains the required tables but no employee, task, or audit records. To restore the demonstration dataset, run the sample data command described above.
+
+Resetting the database does not remove the virtual environment or Gemini API configuration.
+
 ## Troubleshooting
 
 | Symptom | Action |
 | --- | --- |
 | `python3.12` or `py -3.12` is unavailable | Install Python 3.12 and open a new terminal. Confirm the version before setup. |
 | Setup reports `TaskFlow AI requires Python 3.12` | Invoke setup with the explicit Python 3.12 command. A Python 3.13 interpreter is rejected. |
-| `.venv` uses a different Python version | Follow the existing-environment procedure below. Running setup with Python 3.12 does not replace an existing environment automatically. |
+| `.venv` uses a different Python version | Setup rejects an existing virtual environment that does not use Python 3.12. Follow the existing environment procedure below. |
 | `setup.py` cannot be found | Open the project root containing the setup and startup scripts. If they are absent, obtain the checkout or distribution containing those utilities. |
 | Dependency installation fails | Read the pip error above the setup failure message. Check internet access, the Python version inside `.venv`, and the pinned requirements. |
 | Setup cannot copy `.env.example` | Confirm that `backend/.env.example` is present. The template is required when creating a new `.env` file. |
@@ -340,10 +404,13 @@ With separately started services, press **Ctrl+C** in each terminal to stop its 
 | The browser does not open | Open http://127.0.0.1:8501 manually. |
 | Gemini reports a missing key | Check `GEMINI_API_KEY` in `backend/.env`, save the file, and restart the application. |
 | The frontend cannot reach the backend | Check backend health. The launcher supplies the correct local URL; for manual startup, ensure `TASKFLOW_API_URL` matches the backend address. |
+| Sample data was not added | Seeding is skipped when employee or task records already exist. Use an empty database to load the sample dataset. |
+| Database reset fails | Stop the application, close external database tools, and check that `backend/schema.sql` exists and the database directory is writable. |
+| Gemini cannot generate recommendations | Confirm that the API key is valid, internet access is available, and the database contains active employees and eligible active tasks. |
 
 ### Existing environment created with another Python version
 
-`setup.py` checks the interpreter running setup, then reuses `.venv` if its Python executable exists. It does not check the version of that existing executable.
+`setup.py` checks both the interpreter running setup and the interpreter in an existing `.venv` directory. If the existing virtual environment does not use Python 3.12, setup stops. The script does not automatically delete or replace the incompatible environment.
 
 If the project environment was created with another version:
 
@@ -358,7 +425,10 @@ This replaces the Python environment while keeping local application records and
 ## Related files
 
 - [README](../README.md)
+- [User Manual](USER_MANUAL.md)
 - [API endpoint reference](API_ENDPOINT_REFERENCE.md)
+- [Testing Guide](TESTING_GUIDE.md)
 - [Installation script](../setup.py)
 - [Startup script](../run.py)
 - [Dependency requirements](../requirements.txt)
+- [Database schema](../backend/schema.sql)

@@ -2,8 +2,6 @@
 
 TaskFlow AI helps a manager maintain employee and task records, review workload and deadline warnings, and select AI-assisted assignment changes for approval.
 
-The instructions below follow the supplied `frontend/app.py`, API models, workload calculations, and assignment rules. Screenshots are existing alpha examples extracted unchanged from the team's [Alpha Testing report](<Alpha Tetsing.pdf>). Their sample records and dates illustrate earlier tests. The original screenshots are small; the written steps provide the field and button names for the reviewed frontend.
-
 ## 1. Open and close the application
 
 Complete the [Installation Guide](INSTALLATION_GUIDE.md) first. The automatic setup requires Python 3.12.
@@ -39,9 +37,9 @@ Keep the launcher terminal open while using the app. To stop both services, pres
 
 The API creates the employee ID and initializes the employee as **Active**.
 
-![Alpha example of an added employee and the Add Employee form](images/user_manual/employee-create.png)
+![Add Employee form](images/user_manual/employee-create.png)
 
-*Alpha example: E2E-01, source PDF page 1.*
+*Creating a new employee record.*
 
 ### Edit an employee
 
@@ -53,9 +51,9 @@ The API creates the employee ID and initializes the employee as **Active**.
 
 The editable status choices are **Active** and **Inactive**.
 
-![Alpha example of the employee-editing form](images/user_manual/employee-edit.png)
+![Edit Existing Employees form](images/user_manual/employee-edit.png)
 
-*Alpha example: E2E-02, source PDF page 1. The source report describes a successful edit but leaves that test's status cell blank.*
+*Updating an existing employee record.*
 
 ### Filter, deactivate, or reactivate employees
 
@@ -89,9 +87,11 @@ The Dashboard's **Total Employees** metric counts active employees, while the Em
 
 New tasks are **Active**. The add form has no completion-status selector.
 
-![Alpha example of the Add Task form](images/user_manual/task-create.png)
+Employees are displayed by their ID and name in the assignment dropdown. This allows managers to distinguish between employees with identical names.
 
-*Alpha example: E2E-03, source PDF page 2. The displayed date belongs to the earlier test dataset.*
+![Add Task form](images/user_manual/task-create.png)
+
+*Creating a new task and selecting an employee assignment.*
 
 ### Edit or manually assign a task
 
@@ -104,9 +104,11 @@ New tasks are **Active**. The add form has no completion-status selector.
 
 The task-edit form can preserve an existing past deadline, allowing overdue work to remain visible. The backend API still checks the submitted values and can reject an invalid update.
 
-![Alpha example of the task-editing form](images/user_manual/task-edit.png)
+Manual assignments are saved directly and do not go through the AI recommendation approval process. Review employee experience, workload, and deadline warnings when assigning tasks manually.
 
-*Alpha example: E2E-04, source PDF page 2. The source report describes a successful edit but leaves that test's status cell blank.*
+![Edit Existing Tasks form](images/user_manual/task-edit.png)
+
+*Updating an existing task and its employee assignment.*
 
 ### Complete a task
 
@@ -141,19 +143,21 @@ Weekly availability is spread evenly across five Monday-Friday working days. Cap
 
 ### Workload warnings
 
-**Workload Warnings** shows overdue tasks and capacity shortfalls. A capacity message identifies the deadline, required hours, available hours, and shortage.
+**Workload Warnings** shows overdue assigned tasks and capacity shortfalls. A capacity message identifies the deadline, required hours, available hours, and shortage.
 
-Overdue tasks retain their original displayed deadline. For capacity planning, the supplied code moves their effective deadline to the next Friday on or after today; on a weekend this is the following Friday. Unfinished overdue work continues contributing to later cumulative demand.
+Unassigned overdue tasks are included in the **Overdue Tasks** metric and the **Upcoming Task Deadlines** table.
+
+Overdue tasks retain their original displayed deadline. For capacity planning, the application moves their effective deadline to the next Friday on or after today; on a weekend this is the following Friday. Unfinished overdue work continues contributing to later cumulative demand.
 
 When no conflicts are returned, the app displays **No deadline or capacity conflicts detected.**
 
 ### Upcoming task deadlines
 
-**Upcoming Task Deadlines** lists active tasks from earliest to latest original deadline. It includes overdue and unassigned active tasks. The first five rows appear directly; use **Show N remaining tasks** to expand the rest when more than five exist.
+**Upcoming Task Deadlines** lists active tasks from earliest to latest original deadline. It includes overdue and unassigned active tasks. The first five rows appear directly. When more than five tasks exist, expand the remaining tasks using the control that displays the number of additional tasks.
 
-![Alpha example of the workload dashboard, warnings, and deadline table](images/user_manual/dashboard.png)
+![Dashboard workload overview, warnings, and upcoming deadlines](images/user_manual/dashboard.png)
 
-*Alpha example: E2E-05, source PDF page 3. Record counts are specific to that test.*
+*Reviewing employee workloads, deadline conflicts, and upcoming tasks.*
 
 ## 5. Generate and review AI recommendations
 
@@ -170,13 +174,13 @@ An empty result is possible. The app displays **No assignment recommendations we
 
 AI generation sends employee, task, workload, and fairness information to Gemini. Use sample records for demonstrations. A reason explains a suggestion; the backend's validation and the manager's review determine whether it can be approved.
 
-![Alpha overview of AI recommendation cards and assignment impact](images/user_manual/recommendations.png)
+![AI recommendation cards and Assignment Impact](images/user_manual/recommendations.png)
 
-*Alpha overview: E2E-09 and E2E-10, source PDF page 4. The original image has limited resolution; the steps above identify the current controls.*
+*Reviewing AI-generated assignment recommendations and their individual impact.*
 
 ### Understand errors and warnings
 
-| Result | Effect in the reviewed assignment workflow |
+| Result | Effect on assignment approval |
 | --- | --- |
 | Missing or inactive employee | Blocks the recommendation |
 | Missing or completed task | Blocks the recommendation |
@@ -191,6 +195,22 @@ The backend compares capacity before and after a proposal. An existing shortfall
 
 The AI recommendation cards propose a specific employee. To choose a different employee manually, use the task-editing workflow.
 
+### Understand fairness warnings
+
+TaskFlow AI evaluates how proposed assignments affect the distribution of work across active employees.
+
+Fairness checks consider:
+
+- Employee workload relative to available hours over the next one and two weeks.
+- The number and estimated hours of high-priority tasks assigned to each employee.
+- The number and estimated hours of Hard tasks assigned to each employee.
+
+A fairness warning indicates that a proposed assignment makes one or more of these measures less balanced.
+
+Fairness warnings do not prevent approval. Managers should consider these warnings alongside employee experience, availability, task requirements, and other relevant circumstances.
+
+Fairness calculations evaluate current workload distribution rather than historical assignment patterns.
+
 ## 6. Select, undo, and approve changes
 
 ### Apply a temporary selection
@@ -201,13 +221,15 @@ The AI recommendation cards propose a specific employee. To choose a different e
 
 Apply adds a temporary selection. It does not save an assignment. An initially valid recommendation can still contribute to a blocking capacity conflict when the full selection is evaluated.
 
+The application updates the assignment impact of unselected recommendations as selections are added or removed. Selected recommendations are evaluated together under **Selected Changes**.
+
 ### Undo a temporary selection
 
 Select **Undo** on a selected recommendation. The app removes it from the selection and reevaluates the remaining selected changes. Saved task assignments are unaffected by removing a temporary selection.
 
-![Alpha example of a selected recommendation and the Selected Changes summary](images/user_manual/selected-changes.png)
+![Selected recommendation and Selected Changes summary](images/user_manual/selected-changes.png)
 
-*Alpha example: E2E-11, source PDF page 5.*
+*Reviewing temporarily selected recommendations and their combined impact.*
 
 ### Approve the selected batch
 
@@ -219,13 +241,17 @@ Select **Undo** on a selected recommendation. The app removes it from the select
 6. Open **Tasks** and confirm the saved **Assigned To** values.
 7. Review the Dashboard and refresh to confirm the expected state.
 
-The approval button is disabled when evaluation fails or `can_commit` is false. Approval asks the backend to re-evaluate current records before invoking the database write helper. A change to records since the earlier preview can affect whether approval succeeds.
+The approval button is disabled when the selected changes cannot be approved or their evaluation fails.
+
+When the manager approves the selected changes, the application revalidates the assignments against current employee and task records. All approved changes are saved together. If validation or saving fails, none of the selected assignment changes are saved.
+
+Approved AI assignment changes are recorded in an audit log.
 
 After a successful approval response, the frontend clears temporary selections and the old recommendation list and reloads data.
 
-![Alpha example of the final approval control and selected-change summary](images/user_manual/approval.png)
+![Assignment approval controls](images/user_manual/approval.png)
 
-*Alpha example: E2E-12, source PDF page 5. The report records a successful approval; the screenshot shows the approval stage.*
+*Reviewing selected changes that are ready for final approval.*
 
 ## 7. Handle common problems
 
@@ -243,19 +269,9 @@ After a successful approval response, the frontend clears temporary selections a
 | Approval is disabled after Apply | Review the full Selected Changes evaluation and remove or revise proposals contributing to blocking issues. |
 | Approval returns an error | Refresh current records and reevaluate or regenerate recommendations before retrying. |
 
-![Alpha example of the employee-hours validation display](images/user_manual/invalid-hours.png)
+![Employee availability validation error](images/user_manual/invalid-hours.png)
 
-*Alpha example: E2E-14, source PDF page 5.*
-
-## 8. Screenshot provenance and final checks
-
-The nine images in `images/user_manual/` are extracted from the existing Alpha Testing PDF. They are earlier UI examples rather than captures from a new run of the final application. No new E2E test outcome is implied by their inclusion.
-
-For the final repository review, confirm these instructions against the integrated application and replace small or outdated screenshots with full-resolution captures from the selected final revision. Retain the original alpha report as evidence of its documented tests.
-
-The supplied database code commits approved assignment changes as a batch and rolls back earlier changes if a later write fails eligibility. It rechecks whether the task and target employee remain Active at write time. The earlier experience and capacity evaluation occurs before that transaction, so review fresh records if anything changes while recommendations are being considered.
-
-The database and fairness behavior was reviewed and exercised in targeted temporary-fixture checks. Final installed-app and full-suite evidence is tracked separately in the [Testing Guide](TESTING_GUIDE.md).
+*Example of validation feedback when invalid employee availability is entered.*
 
 ## Related documentation
 
