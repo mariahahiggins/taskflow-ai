@@ -239,25 +239,31 @@ Both security checks completed successfully. These results reflect the scope of 
 
 ## Performance testing
 
-The following results were recorded during preliminary performance testing:
+Final performance benchmarking was completed on December 1, 2026, using the integrated application following the security and assignment integrity improvements.
 
-| Endpoint | Requests | Average response time | Successful requests |
-| --- | ---: | ---: | ---: |
-| GET `/employees` | 20 | 15.81 ms | 20/20 |
-| GET `/tasks` | 20 | 12.54 ms | 20/20 |
-| GET `/workloads` | 20 | 21.73 ms | 20/20 |
-| POST `/recommendations/evaluate` | 20 | 16.76 ms | 20/20 |
-| POST `/recommendations` | 3 | 1,143.61 ms | 3/3 |
+Testing was performed locally on Windows 11 using Python 3.12.0 and a database containing four active employees and seven active tasks.
 
-The recorded baseline has 83 successful requests from sequential testing against a local backend with sample data. It is separate from the 15 manual E2E scenarios and from automated test counts.
+### Final benchmark results
 
-These measurements represent preliminary performance testing rather than final release benchmarks. Requests were executed sequentially against a local backend, so the results do not establish performance under concurrent users or larger workloads.
+| Endpoint | Successful requests | Average (ms) | Median (ms) | Maximum (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/employees` | 20/20 | 17.18 | 15.47 | 76.19 |
+| GET `/tasks` | 20/20 | 5.43 | 4.37 | 26.34 |
+| GET `/workloads` | 20/20 | 15.93 | 11.04 | 31.95 |
+| POST `/recommendations/evaluate` | 20/20 | 14.19 | 6.48 | 32.70 |
+| POST `/recommendations` | 3/3 | 1538.85 | 1611.41 | 1783.08 |
+
+All 83 requests completed successfully, resulting in a 100% HTTP request success rate with zero failed requests. The four endpoints that do not require external AI communication averaged less than 18 milliseconds, while live Gemini recommendation generation averaged approximately 1.54 seconds.
+
+These measurements establish a performance baseline for the tested local environment. They do not establish performance under concurrent users or larger workloads.
 
 Performance benchmarking is performed separately from the automated CI/CD workflow.
 
+See the [Performance Testing Report](reports/PERFORMANCE_REPORT.md) for the complete test environment, methodology, supporting evidence, results analysis, and testing limitations.
+
 ### Run the benchmark
 
-Start the application and configure Gemini. From the project root, run:
+Start the application and configure Gemini. From the project root, run the benchmark in a separate terminal:
 
 ```sh
 # macOS and Linux
@@ -271,7 +277,7 @@ Start the application and configure Gemini. From the project root, run:
 
 Check that the task and employee IDs used by the script match the test database. Use sample data, and account for Gemini quota consumption when generating recommendations.
 
-Retain the benchmark output together with the date, commit, operating system, hardware, Python version, dataset size, request counts, request pattern, Gemini model, and relevant network conditions. Report concurrency or larger-workload measurements separately if they are performed.
+Retain the benchmark output together with the test conditions and application revision. Report concurrency or larger-workload measurements separately if they are performed.
 
 ## Deployment and package verification
 
@@ -303,7 +309,6 @@ The items below distinguish incomplete source-report fields from planned tests t
 | Final integrated E2E run | Updated matrix identifying the merged commit, test environment, results, and screenshots | Tasia |
 | AI robustness and prompt injection | Cases and outcomes for malicious task descriptions, malformed responses, failures, and timeouts | Tasia with Mariah for backend validation |
 | Restart persistence and rejected batches | Before/after evidence for restart and for batches rejected without partial saves | Tasia and Mariah |
-| Performance | Updated benchmark output and recorded test conditions | Tasia |
 | Peer review | PR comments, addressed feedback, formal approvals, and screenshots | Team |
 
 London's documentation role is to compile supplied evidence and maintain accurate links and summaries. Pending tests and missing measurements remain identified until the responsible tester supplies their results.
@@ -338,6 +343,7 @@ Before submitting the testing documentation:
 - [README](../README.md)
 - [Installation Guide](INSTALLATION_GUIDE.md)
 - [CI/CD Guide](CI_CD_GUIDE.md)
+- [Performance Testing Report](reports/PERFORMANCE_REPORT.md)
 - [Original Alpha Testing report](<Alpha Tetsing.pdf>)
 - [API endpoint reference](API_ENDPOINT_REFERENCE.md)
 - [Workflow source](../.github/workflows/tests.yml)
