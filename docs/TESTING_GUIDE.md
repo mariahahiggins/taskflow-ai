@@ -1,8 +1,6 @@
-# TaskFlow AI Testing Guide and Evidence Summary
+# TaskFlow AI Testing Guide
 
-Compiled November 30, 2026, from the supplied [Alpha Testing report](<Alpha Tetsing.pdf>), the documented alpha benchmark baseline, and the configured [CI/CD workflow](../.github/workflows/tests.yml).
-
-This document organizes existing observations and identifies evidence still needed for the final integrated application. The original manual E2E scenarios and benchmark were not rerun. A subsequent set of targeted documentation checks is recorded below; final project-suite, security-scan, installation, and live AI evidence remains separate.
+This guide explains how to run TaskFlow AI’s automated tests, generate coverage reports, run linting and security checks, and reproduce the performance benchmark. It also summarizes the team’s manual end-to-end testing and links to the supporting evidence.
 
 ## Evidence summary
 
@@ -67,26 +65,32 @@ Complete this record for the final integrated test run. Keep the original alpha 
 
 ## Targeted documentation checks
 
-Nineteen targeted checks passed using the supplied API, database, workload, assignment, and fairness modules with a temporary minimal SQLite fixture. The [recorded results](evidence/DOCUMENTATION_BEHAVIOR_CHECKS.json) include source SHA-256 digests because the repository commit was not supplied.
+During the initial documentation review, 19 targeted API, database, workload, and fairness checks were performed using a temporary SQLite database with Gemini calls disabled.
 
-The checks covered health/database availability, record creation, employee deactivation, preserved Completed-task history, rejection of inactive assignees, reactivation behavior, batch rollback, successful assignment writes, sanitized validation errors, empty approval rejection, response-model compatibility, and fairness aggregation cases.
+The [recorded results](evidence/DOCUMENTATION_BEHAVIOR_CHECKS.json) include the test conditions, dependency versions, and source file hashes.
 
-| Review environment | Version or scope |
-| --- | --- |
-| Python | 3.12.14 |
-| FastAPI | 0.141.1 |
-| Pydantic | 2.13.4 |
-| Database | Temporary minimal SQLite fixture using the supplied database functions |
-| Gemini | SDK replaced for import; live calls disabled |
-| Project installer and full test suite | Not run by these checks |
-
-The installed FastAPI and Pydantic versions differ from the supplied pinned application requirements. These checks support the documented behavior under the stated review conditions; repeat the required full checks in the final application environment.
-
-The 19 targeted checks are separate from the 15 manual E2E scenarios and do not fill the blank status cells in the original PDF. They also do not establish final CI coverage, benchmark performance, security findings, live Gemini behavior, or production concurrency guarantees.
+These preliminary checks are separate from the project's automated test suite and final end-to-end testing.
 
 ## Automated tests and coverage
 
 The workflow is configured to discover `unittest` tests from `tests/` and collect coverage over `backend`, `frontend`, `setup`, and `run`.
+
+### Test coverage areas
+
+The automated test suite is located in the `tests/` directory and covers:
+
+- Workload calculations, deadline handling, and employee capacity.
+- Fairness metrics and workload distribution.
+- Assignment validation and recommendation evaluation.
+- Database operations and data integrity.
+- FastAPI endpoints, request validation, and error handling.
+- AI integration, prompt-injection safeguards, and handling of invalid responses and service failures.
+- Transactional assignment approval, rollback, and audit logging.
+- Streamlit interface behavior and backend communication.
+- Database initialization, seeding, and reset procedures.
+- Application installation, startup, and shutdown.
+
+### Run automated tests and generate coverage
 
 After completing the [Installation Guide](INSTALLATION_GUIDE.md), run these commands from the project root.
 
@@ -94,7 +98,7 @@ After completing the [Installation Guide](INSTALLATION_GUIDE.md), run these comm
 
 ```sh
 .venv/bin/python -m coverage run --source=backend,frontend,setup,run -m unittest discover -s tests -v
-.venv/bin/python -m coverage report -m
+.venv/bin/python -m coverage report -m --precision=2
 .venv/bin/python -m coverage html
 .venv/bin/python -m coverage xml
 ```
@@ -103,33 +107,139 @@ After completing the [Installation Guide](INSTALLATION_GUIDE.md), run these comm
 
 ```powershell
 .\.venv\Scripts\python.exe -m coverage run --source=backend,frontend,setup,run -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m coverage report -m
+.\.venv\Scripts\python.exe -m coverage report -m --precision=2
 .\.venv\Scripts\python.exe -m coverage html
 .\.venv\Scripts\python.exe -m coverage xml
 ```
 
-For the final run, retain the test log, total count, result, text coverage summary, `htmlcov/`, and `coverage.xml`. Record the code revision and environment with those results.
+The coverage commands generate a terminal summary, an interactive HTML report in `htmlcov/`, and an XML report in `coverage.xml`. Open `htmlcov/index.html` in a web browser to inspect coverage by source file and identify uncovered lines.
 
-The uploaded alpha PDF contains no automated test log or coverage report. A final test count or percentage cannot be established from that PDF. The workflow source alone also does not establish a passing run.
+### Automated testing results
 
-See the [CI/CD Guide](CI_CD_GUIDE.md) for the exact workflow steps and the `coverage-report` artifact.
+The final automated test suite was executed locally on Windows and through GitHub Actions on Linux using Python 3.12. The final CI/CD verification was completed in [workflow run #54](https://github.com/mariahahiggins/taskflow-ai/actions/runs/46742720370) on the `main` branch at commit `2d0b648`.
 
-## Security testing evidence
+| Metric | Windows (Local) | Linux (GitHub Actions) |
+| --- | ---: | ---: |
+| Total tests | 676 | 676 |
+| Passed | 673 | 676 |
+| Failures | 0 | 0 |
+| Errors | 0 | 0 |
+| Skipped | 3 | 0 |
+| Statement coverage | 99.71% | 100% |
+| Test execution time | 60.793 seconds | 39.403 seconds |
 
-The workflow is configured to run:
+The three tests skipped on Windows verify POSIX-specific database file permissions. All three passed in the Linux CI environment.
 
-- `pip-audit` against `requirements.txt`.
-- Bandit against `backend`, `frontend`, `setup.py`, and `run.py`.
+The final Linux coverage report recorded 1,390 executable statements with zero uncovered statements across all 14 measured Python modules. HTML and XML coverage reports were generated and uploaded as GitHub Actions artifacts.
 
-The reports are configured for the `security-reports` artifact as `pip-audit-report.txt` and `bandit-report.txt`.
+These results demonstrate successful automated verification of the application's tested functionality. Statement coverage does not guarantee that every possible execution path or real-world usage scenario has been tested.
 
-Neither scan report is included in the uploaded alpha PDF. Record the outcome of each scan from the selected workflow run, including findings, fixes, retest results, and the tested commit.
+#### Supporting evidence
 
-The team's Week 7 plan also calls for prompt-injection, Gemini failure, malformed-response, and backend-validation testing. The supplied PDF does not contain individual results for those cases. Retain their separate test records when provided by the testing and backend owners.
+**Automated test execution**
 
-## Performance baseline
+![Successful execution of all 676 automated tests](evidence/code_quality/automated-test-results.png)
 
-The previously supplied README records this local alpha benchmark:
+**Code coverage results**
+
+![100% statement coverage across all measured modules](evidence/code_quality/coverage-results.png)
+
+The complete [coverage report](evidence/code_quality/coverage-report.zip) contains the HTML and XML reports generated by GitHub Actions. Extract the ZIP and open `htmlcov/index.html` to inspect coverage by source file.
+
+See the [CI/CD Guide](CI_CD_GUIDE.md) for automated workflow execution and artifact generation.
+
+## Code quality and linting
+
+TaskFlow AI uses Ruff to check Python source code for coding errors, unused imports, import organization, and selected maintainability issues.
+
+The project's linting rules, Python 3.12 target, and intentional rule exceptions are defined in [`ruff.toml`](../ruff.toml).
+
+Run the following commands from the project root with the virtual environment active:
+
+```sh
+python -m pip install ruff==0.17.6
+python -m ruff check backend frontend tests setup.py run.py
+```
+
+The CI/CD workflow also runs Ruff before executing the automated test suite.
+
+### Linting results
+
+Ruff completed successfully in GitHub Actions workflow run #54 on the `main` branch at commit `2d0b648`. All configured linting checks passed.
+
+![Successful Ruff linting results](evidence/code_quality/ruff-results.png)
+
+## Security testing
+
+TaskFlow AI uses automated security scanning and application-level security tests to identify vulnerabilities and verify security safeguards.
+
+### Dependency and source code scanning
+
+- `pip-audit` checks the dependencies listed in `requirements.txt` for known vulnerabilities.
+- Bandit analyzes Python source code for common security issues.
+
+Run the following commands from the project root with the virtual environment active:
+
+```sh
+python -m pip install pip-audit bandit
+python -m pip_audit -r requirements.txt
+python -m bandit -r backend frontend setup.py run.py
+```
+
+The CI/CD workflow runs both security tools and retains their reports in the `security-reports` artifact as `pip-audit-report.txt` and `bandit-report.txt`.
+
+### Application security testing
+
+The automated test suite includes security-related tests covering:
+
+- Invalid and prohibited API inputs.
+- Sanitized API error responses.
+- Database integrity and assignment eligibility.
+- AI prompt-injection safeguards.
+- Invalid Gemini responses and service failures.
+- Revalidation of selected assignments before approval.
+- Transaction rollback when assignment updates or audit logging fail.
+- SQLite file permissions on supported operating systems.
+
+Automated AI tests use mocked responses to verify application behavior without requiring live Gemini requests.
+
+### Security testing results
+
+The final automated security scans were completed on December 1, 2026, through GitHub Actions workflow run #54 on the `main` branch at commit `2d0b648`.
+
+| Security check | Result |
+| --- | --- |
+| pip-audit dependency scan | No known vulnerabilities found |
+| Bandit source code scan | No issues identified |
+| Lines of code scanned | 2,879 |
+| Low severity findings | 0 |
+| Medium severity findings | 0 |
+| High severity findings | 0 |
+| Files skipped | 0 |
+| Lines skipped | 0 |
+| Specifically suppressed potential findings | 9 |
+
+Bandit reported nine specifically suppressed potential findings through targeted `nosec` exceptions. These exceptions are distinct from the reported security findings.
+
+Both security checks completed successfully. These results reflect the scope of the configured security scans and do not guarantee the absence of all security vulnerabilities.
+
+#### Supporting evidence
+
+**Dependency vulnerability scan**
+
+![Successful pip-audit results](evidence/code_quality/pip-audit-results.png)
+
+[Full pip-audit report](evidence/code_quality/pip-audit-report.txt)
+
+**Source code security scan**
+
+![Successful Bandit scan results](evidence/code_quality/bandit-results.png)
+
+[Full Bandit report](evidence/code_quality/bandit-report.txt)
+
+## Performance testing
+
+The following results were recorded during preliminary performance testing:
 
 | Endpoint | Requests | Average response time | Successful requests |
 | --- | ---: | ---: | ---: |
@@ -141,7 +251,9 @@ The previously supplied README records this local alpha benchmark:
 
 The recorded baseline has 83 successful requests from sequential testing against a local backend with sample data. It is separate from the 15 manual E2E scenarios and from automated test counts.
 
-This baseline was carried forward from the README; it was not measured again during this documentation review. The supplied alpha PDF contains no updated benchmark measurements, and the configured CI workflow does not run the benchmark script.
+These measurements represent preliminary performance testing rather than final release benchmarks. Requests were executed sequentially against a local backend, so the results do not establish performance under concurrent users or larger workloads.
+
+Performance benchmarking is performed separately from the automated CI/CD workflow.
 
 ### Run the benchmark
 
@@ -163,9 +275,21 @@ Retain the benchmark output together with the date, commit, operating system, ha
 
 ## Deployment and package verification
 
-The CI workflow checks backend and Streamlit health, employee and task seed data, and a nonempty workload response. It is configured to retain `deployment-evidence` and create a `taskflow-ai-distribution` artifact after successful prerequisites.
+The CI/CD workflow verifies application deployment in a temporary test environment after automated testing and security checks succeed.
 
-No deployment log, workflow result, or final ZIP installation record is included in the uploaded alpha PDF. Obtain those artifacts from the final selected run and follow the clean-package verification procedure in the [CI/CD Guide](CI_CD_GUIDE.md#clean-package-installation).
+Deployment verification includes:
+
+- Installing the application using the project setup script.
+- Initializing and seeding the SQLite database.
+- Starting the FastAPI backend and Streamlit frontend.
+- Checking backend and frontend health endpoints.
+- Verifying sample employee and task records.
+- Checking the workload response.
+- Generating a distributable application ZIP.
+
+Deployment logs are retained in the `deployment-evidence` artifact, and the application package is available through the `taskflow-ai-distribution` artifact.
+
+See the [CI/CD Guide](CI_CD_GUIDE.md) for deployment procedures, workflow results, and clean-package installation verification.
 
 ## Evidence still needed
 
@@ -177,15 +301,9 @@ The items below distinguish incomplete source-report fields from planned tests t
 | E2E-04 status | Original tester's confirmed status for the documented task-edit result | Tasia |
 | E2E-15 prohibited assignment | Exact prohibited case, expected rule, attempted action, actual rejection, and proof that no invalid assignment was saved | Tasia with Mariah for backend verification |
 | Final integrated E2E run | Updated matrix identifying the merged commit, test environment, results, and screenshots | Tasia |
-| Automated suite | Final test log and test count | Mariah and Tasia |
-| Coverage | Coverage reports for the final tested commit and source scope | Mariah |
-| Dependency and source scans | pip-audit and Bandit reports with findings and dispositions | Mariah |
 | AI robustness and prompt injection | Cases and outcomes for malicious task descriptions, malformed responses, failures, and timeouts | Tasia with Mariah for backend validation |
 | Restart persistence and rejected batches | Before/after evidence for restart and for batches rejected without partial saves | Tasia and Mariah |
 | Performance | Updated benchmark output and recorded test conditions | Tasia |
-| Approval audit logging | Evidence of the sprint's requested task-change audit trail; the supplied approval path contains no audit-log insert or explicit logger call | Mariah |
-| CI deployment | Final successful run and deployment-evidence artifact | Mariah |
-| Distribution ZIP | Package from the intended revision and clean-install results | Team |
 | Peer review | PR comments, addressed feedback, formal approvals, and screenshots | Team |
 
 London's documentation role is to compile supplied evidence and maintain accurate links and summaries. Pending tests and missing measurements remain identified until the responsible tester supplies their results.
