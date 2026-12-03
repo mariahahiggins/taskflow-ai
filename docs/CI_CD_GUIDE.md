@@ -1,8 +1,8 @@
 # TaskFlow AI CI/CD Guide
 
-This guide documents the configuration in [`.github/workflows/tests.yml`](../.github/workflows/tests.yml), supplied for review on November 30, 2026. It explains triggers, automated checks, deployment smoke tests, distribution packaging, and the evidence to retain from a workflow run.
+This guide documents the TaskFlow AI continuous integration and continuous delivery (CI/CD) pipeline implemented using GitHub Actions. It describes the workflow configuration, automated quality checks, temporary test deployment, distribution packaging, and final verification results.
 
-The configuration describes what GitHub Actions is instructed to do. Test counts, coverage percentages, scan findings, and successful deployment results must be taken from the logs and artifacts of the selected run.
+The pipeline is defined in [`.github/workflows/tests.yml`](../.github/workflows/tests.yml) and automatically verifies code changes before generating a distributable application package.
 
 ## Workflow overview
 
@@ -21,9 +21,29 @@ The `test` and `security` jobs can run independently. The `deploy` job has `need
 
 | Job ID | Purpose | Dependency | Main output |
 | --- | --- | --- | --- |
-| `test` | Run the automated suite and collect coverage | None | `coverage-report` |
+| `test` | Run Ruff linting, execute the automated suite, and collect coverage | None | `coverage-report` |
 | `security` | Audit dependencies and scan application source | None | `security-reports` |
 | `deploy` | Install, start, smoke-test, and package the application | `test` and `security` | `deployment-evidence` and `taskflow-ai-distribution` |
+
+### Final pipeline results
+
+The final integrated application was successfully verified through GitHub Actions workflow run #54 on December 1, 2026.
+
+| Field | Result |
+| --- | --- |
+| Workflow | TaskFlow AI CI/CD |
+| Run number | [#54](https://github.com/mariahahiggins/taskflow-ai/actions/runs/46742720370) |
+| Branch | `main` |
+| Commit | `2d0b648` |
+| Trigger | Push |
+| Overall result | Success |
+| Total duration | 1 minute 57 seconds |
+| Automated testing job | Passed |
+| Security scanning job | Passed |
+| Deployment job | Passed |
+| Artifacts generated | 4 |
+
+![Successful final CI/CD pipeline](evidence/ci_cd/pipeline-success.png)
 
 ## Workflow triggers
 
@@ -42,9 +62,21 @@ No `workflow_dispatch` trigger is defined for manually starting a new run. A fai
 
 The workflow does not define repository branch-protection settings or required reviewer approvals. Capture teammate reviews and approvals in the pull request as separate contribution evidence.
 
-## 1. Automated tests and coverage
+## 1. Automated testing, linting, and coverage
 
-The `test` job checks out the repository, sets up Python 3.12, upgrades pip, installs `requirements.txt`, and installs coverage.
+The `test` job checks out the repository, sets up Python 3.12, upgrades pip, installs `requirements.txt`, and installs coverage and Ruff.
+
+### Linting
+
+Ruff checks the application and test source code before the automated test suite runs.
+
+```sh
+python -m ruff check backend frontend tests setup.py run.py
+```
+
+The linting rules and intentional rule exceptions are defined in [`ruff.toml`](../ruff.toml). The workflow uses Ruff version 0.17.6.
+
+### Automated testing and coverage
 
 The exact test command is:
 
@@ -64,33 +96,30 @@ python -m coverage xml
 
 The text report appears in the job log. The HTML and XML outputs are uploaded as the `coverage-report` artifact.
 
-The YAML does not specify a numerical coverage threshold through a `--fail-under` option. Any additional coverage configuration in the repository must be checked before claiming a particular threshold is enforced.
+The workflow does not enforce a numerical minimum coverage threshold. Coverage reports are generated to measure and review the extent of automated testing.
 
 The coverage-report generation and upload steps use normal success conditions. If the earlier test step fails, those later steps can be skipped.
 
-### Reproduce the CI coverage command locally
+### Final test and linting results
 
-Run setup first, then execute from the project root.
+The final CI test job completed successfully with the following results:
 
-**macOS and Linux**
+| Metric | Result |
+| --- | --- |
+| Ruff linting | All checks passed |
+| Total automated tests | 676 |
+| Passed | 676 |
+| Failures | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Test execution time | 39.403 seconds |
+| Executable statements | 1,390 |
+| Uncovered statements | 0 |
+| Statement coverage | 100% |
 
-```sh
-.venv/bin/python -m coverage run --source=backend,frontend,setup,run -m unittest discover -s tests -v
-.venv/bin/python -m coverage report -m
-.venv/bin/python -m coverage html
-.venv/bin/python -m coverage xml
-```
+See the [Testing Guide](TESTING_GUIDE.md) for local testing and coverage commands, Windows testing results, and detailed supporting evidence.
 
-**Windows PowerShell**
-
-```powershell
-.\.venv\Scripts\python.exe -m coverage run --source=backend,frontend,setup,run -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m coverage report -m
-.\.venv\Scripts\python.exe -m coverage html
-.\.venv\Scripts\python.exe -m coverage xml
-```
-
-Use the same code revision and coverage settings when comparing a local percentage with CI.
+The complete [coverage report](evidence/code_quality/coverage-report.zip) contains the HTML and XML reports generated by the CI workflow.
 
 ## 2. Security checks
 
@@ -116,7 +145,24 @@ The job explicitly uses Bash. GitHub Actions applies `pipefail` for this shell s
 
 The security-report upload step uses `if: always()`. It attempts to retain available scan reports even after a job-step failure. A failed installation or scan can affect which files were actually produced.
 
-Review the reports for the selected commit and record the findings and any documented fixes. A scanner's configured scope defines the evidence it provides.
+### Final security scan results
+
+Both security checks completed successfully during workflow run #54.
+
+| Security tool | Result |
+| --- | --- |
+| pip-audit | No known vulnerabilities found |
+| Bandit | No issues identified |
+| Lines of source code scanned by Bandit | 2,879 |
+| Reported security findings | 0 |
+| Specifically suppressed potential findings | 9 |
+
+The [Testing Guide](TESTING_GUIDE.md) provides additional details about the security testing scope, targeted Bandit exceptions, and supporting screenshots.
+
+Full security reports:
+
+- [pip-audit report](evidence/code_quality/pip-audit-report.txt)
+- [Bandit report](evidence/code_quality/bandit-report.txt)
 
 ## 3. Temporary test deployment
 
@@ -165,11 +211,33 @@ These employee and task expectations depend on the seed dataset. If that dataset
 
 The deployment-evidence upload uses `if: always()`, retaining available logs and response files after success or failure.
 
+### Final deployment results
+
+The temporary test deployment completed successfully in GitHub Actions workflow run #54. The application was installed using the setup script, the SQLite database was initialized and seeded, and both application services started successfully.
+
+![Successful application installation in GitHub Actions](evidence/ci_cd/installation-success.png)
+
+All deployment smoke tests passed:
+
+| Smoke test | Result |
+| --- | --- |
+| FastAPI backend health | PASS |
+| Employee API and sample data | PASS |
+| Task API and sample data | PASS |
+| Workload API response | PASS |
+| Streamlit frontend health | PASS |
+
+![Successful deployment smoke tests](evidence/ci_cd/deployment-smoke-tests.png)
+
+The complete [deployment evidence](evidence/ci_cd/deployment-evidence.zip) contains the application startup log and JSON responses collected during deployment verification.
+
 ### Deployment scope
 
 The application runs temporarily on the GitHub-hosted runner and is stopped after the smoke-test step. This workflow does not configure a persistent application host or public application URL.
 
-The smoke step checks service health, selected API responses, and sample data. It does not generate Gemini recommendations, exercise manager approval through the browser, or execute `benchmarks/benchmark.py`. Keep AI behavior, UI workflows, and performance results in the separate application testing evidence.
+The smoke step checks service health, selected API responses, and sample data. It does not generate Gemini recommendations, exercise manager approval through the browser, or execute `benchmarks/benchmark.py`. 
+
+See the [Testing Guide](TESTING_GUIDE.md) for application testing, AI behavior verification, and performance testing.
 
 ## 4. Distribution packaging
 
@@ -192,28 +260,63 @@ The archive is generated from the checked-out `HEAD` tree, with `taskflow-ai/` a
 
 Tracked files can be included unless archive attributes exclude them. The command itself does not inspect files for secrets or explicitly exclude database paths. Before distributing a final package, inspect its contents and confirm that local keys and databases were not committed. Git's `export-ignore` attribute can exclude designated tracked paths when configured.
 
-A pull-request run can use GitHub's temporary merge revision. Identify the workflow event, ref, and checked-out commit when selecting a package for submission. Use a run corresponding to the intended final integrated code or agreed release tag.
+A pull-request run can use GitHub's temporary merge revision. Identify the workflow event, ref, and checked-out commit when selecting a package for submission. The distribution package used for final application verification was generated from the integrated `main` branch at commit `2d0b648`.
 
-### Packaging and releases
+### Distribution artifact
 
-This workflow automates distribution packaging and artifact upload. It contains no step that creates a GitHub Release, attaches release assets, or assigns a release version.
+The distribution package was successfully generated and uploaded during workflow run #54 under the artifact name `taskflow-ai-distribution`.
 
-Unfiltered push events can include version tags, but there is no dedicated tag-name filter or release-publishing job. Record any final tag and release page separately when the team establishes them.
+![Successful distribution package creation and upload](evidence/ci_cd/distribution-package.png)
+
+The application is distributed through the GitHub Actions artifact. The workflow does not automatically create a GitHub Release or publish the application to a permanent hosting environment.
 
 ### Clean package installation
 
-The deployment job installs and tests the checkout before creating the ZIP. The YAML does not extract the finished ZIP and install it in a second clean environment.
+The automated deployment job installs and tests the checked-out repository before creating the distribution ZIP. Independent package verification was also performed manually on Windows to confirm that the generated package could be installed and launched outside the original development directory.
 
-For final release verification:
+#### Verification procedure
 
-1. Download the distribution artifact for the selected final run.
-2. Extract the downloaded artifact, then extract `taskflow-ai.zip` if it is inside that download.
-3. Open the extracted `taskflow-ai` project folder.
-4. Follow the [Installation Guide](INSTALLATION_GUIDE.md) using Python 3.12.
-5. Verify application startup, persistence, and the relevant UI workflows.
-6. Record the operating system, Python version, package revision, results, and screenshots.
+1. Download the `taskflow-ai-distribution` artifact from workflow run #54.
+2. Extract the downloaded artifact and the enclosed `taskflow-ai.zip` file.
+3. Open a terminal in the extracted project directory containing `setup.py` and `run.py`.
+4. Install the application and initialize the sample database:
 
-Gemini recommendations require a locally configured key for that part of package testing.
+   ```powershell
+   py -3.12 setup.py --seed
+   ```
+
+5. Launch the application:
+
+   ```powershell
+   py -3.12 run.py
+   ```
+
+6. Verify that the browser opens automatically and the dashboard displays the expected sample data.
+7. Stop the application using `Ctrl+C` in the terminal.
+
+#### Verification results
+
+| Field | Result |
+| --- | --- |
+| Operating system | Windows |
+| Python version | 3.12 |
+| Workflow run | #54 |
+| Package revision | `2d0b648` |
+| Distribution extraction | Successful |
+| Virtual environment creation | Successful |
+| Dependency installation | Successful |
+| Database initialization and seeding | Successful |
+| Backend startup | Successful |
+| Frontend startup | Successful |
+| Automatic browser launch | Successful |
+| Sample data verification | Three employees and six active tasks |
+| Application shutdown | Successful |
+
+![Application running from the extracted distribution package](evidence/ci_cd/distribution-launch.png)
+
+The independent installation verified that the distribution package could be installed, launched, and stopped successfully in a separate directory. Live Gemini recommendations and comprehensive end-to-end workflows were outside the scope of this verification.
+
+See the [Installation Guide](INSTALLATION_GUIDE.md) for complete installation instructions.
 
 ## Artifact reference
 
@@ -224,7 +327,9 @@ Gemini recommendations require a locally configured key for that part of package
 | `deployment-evidence` | `deploy` | `deployment.log`, `health.json`, `employees.json`, `tasks.json`, `workloads.json` | `always()` once the deployment job runs |
 | `taskflow-ai-distribution` | `deploy` | `dist/taskflow-ai.zip` | After successful deployment and packaging steps |
 
-A completely successful run is configured to upload four artifacts. Inspect the selected run to confirm which artifacts exist and their contents.
+All four artifacts were successfully generated during workflow run #54.
+
+Copies of the coverage report, security reports, and deployment evidence are retained in the repository's `docs/evidence/` directory. The application distribution package is available through GitHub Actions.
 
 ## Download and inspect workflow evidence
 
@@ -237,42 +342,49 @@ A completely successful run is configured to upload four artifacts. Inspect the 
 7. Open the HTML coverage report, scan text reports, and deployment evidence.
 8. Retain the final package together with evidence identifying its run and revision.
 
-## Evidence for the final submission
+## Final CI/CD evidence
 
-| Evidence | What to record |
+The following evidence was collected from GitHub Actions workflow run #54 and the independent Windows distribution verification.
+
+| Evidence | Supporting files |
 | --- | --- |
-| Run identity | Workflow URL, run number, date, event, ref, and tested commit |
-| Automated tests | Test count and final status from the test log |
-| Coverage | Percentage and source scope from the report |
-| Dependency audit | Report, outcome, and any fixes tied to the tested revision |
-| Source scan | Report, outcome, and any reviewed findings |
-| Deployment | Health responses, smoke-test output, and deployment log |
-| Distribution | Artifact name, package revision, contents inspection, and clean-install result |
-| Peer review | PR link, review comments, addressed feedback, and reviewer approval |
+| Successful CI/CD pipeline | [Pipeline results](evidence/ci_cd/pipeline-success.png) |
+| Automated testing | [Test results](evidence/code_quality/automated-test-results.png) |
+| Code coverage | [Coverage results](evidence/code_quality/coverage-results.png), [Full coverage report](evidence/code_quality/coverage-report.zip) |
+| Ruff linting | [Linting results](evidence/code_quality/ruff-results.png) |
+| Dependency security scan | [Scan results](evidence/code_quality/pip-audit-results.png), [Full report](evidence/code_quality/pip-audit-report.txt) |
+| Source code security scan | [Scan results](evidence/code_quality/bandit-results.png), [Full report](evidence/code_quality/bandit-report.txt) |
+| Automated installation | [Installation results](evidence/ci_cd/installation-success.png) |
+| Deployment smoke tests | [Smoke test results](evidence/ci_cd/deployment-smoke-tests.png), [Deployment evidence](evidence/ci_cd/deployment-evidence.zip) |
+| Distribution packaging | [Package creation and upload](evidence/ci_cd/distribution-package.png) |
+| Independent Windows verification | [Application launched from distribution package](evidence/ci_cd/distribution-launch.png) |
 
-Keep pending evidence identified as pending. Configuration review alone does not establish a passing workflow run.
-
-The current runner configuration covers Ubuntu with Python 3.12. Document macOS and Windows installation results separately; this YAML has no operating-system matrix.
+The automated CI/CD workflow runs on Ubuntu using Python 3.12. Independent installation and launch verification was performed on Windows using Python 3.12. The workflow does not include an operating-system matrix, and these results do not establish successful installation on every supported platform.
 
 ## Troubleshooting
 
 | Symptom | Investigation |
 | --- | --- |
+| Ruff linting fails | Review the reported files and rule violations. Correct the issues and rerun Ruff using the project's linting configuration. |
 | Test job fails | Open the first failing test or installation step and inspect the log. Reproduce the coverage command against the same revision. |
 | Coverage artifact is absent | Check whether tests or report generation failed before the upload step. |
 | Security job fails | Inspect pip-audit and Bandit output, including tool-installation errors and available reports. |
 | Deployment is skipped | Check the conclusions of `test` and `security`; both are required. |
 | Sample-data smoke assertion fails | Compare the seeded employees/tasks with the hardcoded expectations in the workflow. |
 | Application fails readiness checks | Inspect `deployment.log` and the job output for service exits, missing dependencies, or database errors. |
+| Application port is already in use | Stop any existing TaskFlow AI instances before launching the application. Verify that ports 8000 and 8501 are available. |
 | Distribution artifact is absent | Check deployment and package-creation results. Packaging is reached only after successful preceding steps. |
 | Downloaded package lacks local sample records | Setup and seeding generate the database during installation. Inspect the package and run setup in the extracted project. |
-| Actions shows a successful run but no GitHub Release page | The configured publishing output is an Actions artifact. A GitHub Release is a separate team release action. |
 
 ## Related documentation
 
 - [README](../README.md)
 - [Installation Guide](INSTALLATION_GUIDE.md)
+- [Testing Guide](TESTING_GUIDE.md)
+- [User Manual](USER_MANUAL.md)
+- [API Endpoint Reference](API_ENDPOINT_REFERENCE.md)
 - [Workflow source](../.github/workflows/tests.yml)
+- [Ruff configuration](../ruff.toml)
 - [GitHub workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
 - [GitHub workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 - [Git archive documentation](https://git-scm.com/docs/git-archive)
