@@ -1,142 +1,224 @@
 # TaskFlow AI
 
-TaskFlow AI helps managers assign tasks based on employee availability, experience, and workload. The Streamlit dashboard shows deadlines, workload, and fairness metrics. Managers can review Gemini's recommendations and approve changes through the FastAPI backend, which saves assignments in SQLite.
+TaskFlow AI helps managers assign tasks based on employee availability, experience, and workload. The Streamlit dashboard displays deadlines, workload summaries, and fairness metrics. Managers can review Gemini-generated recommendations, evaluate proposed changes, and approve assignments through the FastAPI backend, which stores records in SQLite.
+
+## Features
+
+- Create and update employee and task records.
+- Review availability, assigned workload, and upcoming deadlines.
+- View workload and fairness indicators.
+- Generate AI-assisted assignment recommendations using Gemini.
+- Review assignment impact and selected changes before approval.
+- Validate proposed assignments through the backend.
+- Save approved assignments in SQLite.
 
 ## Technology stack
 
-TaskFlow AI uses Python, FastAPI, SQLite, and Streamlit. FastAPI handles backend API requests, SQLite stores employee and task records, and Streamlit provides the user interface. A hosted Gemini model generates task assignment recommendations, which are validated by the backend before manager approval.
+| Technology | Purpose |
+| --- | --- |
+| Python | Application logic, calculations, and automated tests |
+| FastAPI | Backend API and request validation |
+| SQLite | Employee, task, and assignment storage |
+| Streamlit | Manager interface and dashboard |
+| Google Gemini | AI-assisted assignment recommendations |
+| GitHub Actions | Automated integration and distribution workflows |
 
 ## Project structure
 
-- `backend/` — FastAPI endpoints, SQLite database operations, workload calculations, assignment validation, fairness metrics, and Gemini integration.
-- `frontend/` — Streamlit interface and API client.
-- `tests/` — Automated unit and integration tests.
-- `docs/` — API endpoint reference and supporting documentation.
-- `.github/workflows/` — GitHub Actions configuration for automated testing.
+| Location | Contents |
+| --- | --- |
+| `backend/` | API endpoints, database operations, workload calculations, assignment validation, fairness metrics, and Gemini integration |
+| `frontend/` | Streamlit interface and shared API client |
+| `tests/` | Automated unit and integration tests |
+| `benchmarks/` | Performance benchmark scripts |
+| `docs/` | Installation guide, API reference, and supporting documentation |
+| `.github/workflows/` | GitHub Actions workflow configuration |
+| `setup.py` | Installation, dependency setup, database initialization, and optional sample data |
+| `run.py` | Startup, service readiness checks, browser launch, and shutdown |
+| `requirements.txt` | Pinned backend, frontend, and test dependencies |
 
-## Set up the alpha
+## Prerequisites
 
-### 1. Install dependencies
+- **Python 3.12.x.** The setup script requires the Python 3.12 minor version and rejects Python 3.13 and other minor versions.
+- Internet access to install dependencies.
+- Internet access and a Gemini API key to generate AI recommendations.
 
-Open a terminal in the repository root, the folder that contains `backend/`, `frontend/`, and `requirements.txt`. GitHub Actions uses Python 3.12. SQLite comes with Python.
+SQLite is included with Python. Employee management, task management, and workload views work without a Gemini API key.
+
+## Quick start
+
+Open a terminal in the project root, where `setup.py`, `run.py`, and `requirements.txt` are located.
+
+### 1. Check Python and set up the application
 
 **macOS and Linux**
 
 ```sh
-python3.12 -m venv .venv
-source .venv/bin/activate
+python3.12 --version
+python3.12 setup.py
 ```
 
 **Windows PowerShell**
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+py -3.12 --version
+py -3.12 setup.py
 ```
 
-Install the backend, frontend, and test dependencies with the virtual environment active.
+Setup creates or reuses `.venv`, installs `requirements.txt`, runs database initialization, and copies `backend/.env.example` to `backend/.env` if the environment file does not already exist. An existing `backend/.env` is preserved.
+
+For optional sample employees and tasks, use the seeded setup command instead:
 
 ```sh
-python -m pip install -r requirements.txt
+# macOS and Linux
+python3.12 setup.py --seed
 ```
 
-### 2. Initialize the database
-
-```sh
-python -m backend.init_db
+```powershell
+# Windows PowerShell
+py -3.12 setup.py --seed
 ```
 
-This creates the tables in `backend/taskflow.db`. To load sample employees and tasks into an empty database, run `python -m backend.seed_db`. To reset the database and reload fresh sample data, run: `python -m backend.reset_db` then `python -m backend.seed_db`. The reset script requires confirmation and permanently deletes existing local employee and task records. The sample tasks use fixed deadlines, so add a task with a future deadline to try a new assignment.
+Setup and startup use the project virtual environment directly; activation is not required. If `.venv` was created with another Python version, see the [installation troubleshooting guide](docs/INSTALLATION_GUIDE.md#troubleshooting) before reusing it.
 
-### 3. Configure Gemini for recommendations
+### 2. Configure Gemini
 
-To enable **Generate AI Recommendations**, get a Gemini API key in Google AI Studio. [Gemini API key guide](https://ai.google.dev/gemini-api/docs/api-key)
+To enable AI recommendations, obtain a Gemini API key using the [Gemini API key guide](https://ai.google.dev/gemini-api/docs/api-key).
 
-Save your key in the plain-text file `backend/.env` using the format below.
+Edit `backend/.env` and set:
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
 ```
 
-Keep this file local. Recommendation generation sends employee, task, and workload data to Gemini. Use sample records for the alpha demo. The employee, task, and workload screens work without an API key.
+Keep this file local. Recommendation generation sends employee, task, and workload information to Gemini. Use sample records for demonstrations.
 
-### 4. Start the backend and frontend
+### 3. Start the application
 
-Start FastAPI in the first terminal with the virtual environment active.
-
-```sh
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-```
-
-Check the [API health endpoint](http://127.0.0.1:8000/health) for `{"status":"ok"}`. The [interactive API docs](http://127.0.0.1:8000/docs) show the available endpoints.
-
-Open a second terminal in the same repository folder. Activate the existing `.venv` and start Streamlit.
+**macOS and Linux**
 
 ```sh
-python -m streamlit run frontend/app.py --server.address 127.0.0.1 --server.port 8501
+python3.12 run.py
 ```
 
-Open [TaskFlow AI](http://127.0.0.1:8501) in your browser. Keep both terminals running while you use the app. Press **Ctrl+C** in each terminal to stop its server.
+**Windows PowerShell**
 
-## Try the alpha
+```powershell
+py -3.12 run.py
+```
 
-1. In **Employees**, open **Add Employee** and save a sample employee with 40 available hours per week.
-2. In **Tasks**, open **Add Task** and save an **Easy** task estimated at 2 hours. Use a due date at least a week from today and leave it **Unassigned**.
-3. Reload the page and confirm that the employee and task still appear. On the **Dashboard**, check the employee and active task counts.
-4. With a Gemini key configured, click **Generate AI Recommendations** on the **Dashboard**. Review **Assignment Impact**, then click **Apply** on a valid suggestion to select it for review.
-5. Review **Selected Changes** and click **Approve Selected Changes** when enabled. In **Tasks**, confirm that the **Assigned To** column shows the approved employee.
+The launcher starts FastAPI and Streamlit on localhost, checks service readiness, and attempts to open the application in a browser.
 
-## Run the tests
+- Application: http://127.0.0.1:8501
+- API health check: http://127.0.0.1:8000/health
+- Interactive API documentation: http://127.0.0.1:8000/docs
 
-Run the test suite from the repository root with the virtual environment active.
+If the browser does not open automatically, open the application URL manually. Keep the launcher terminal open and press **Ctrl+C** there to stop both services.
+
+For manual installation, separate service startup, and troubleshooting, see the [Installation Guide](docs/INSTALLATION_GUIDE.md).
+
+## Try the application
+
+1. Open **Employees**, select **Add Employee**, and save a sample employee with 40 available hours per week.
+2. Open **Tasks**, select **Add Task**, and create an **Easy** task estimated at 2 hours. Choose a deadline at least one week in the future and leave it **Unassigned**.
+3. Refresh the page and confirm that both records remain available.
+4. Open the **Dashboard** and review employee counts, active task counts, workload summaries, and warnings.
+5. With Gemini configured, select **Generate AI Recommendations**.
+6. Review each recommendation and its **Assignment Impact**.
+7. Select **Apply** on a valid recommendation to stage it for review.
+8. Review **Selected Changes**, then select **Approve Selected Changes** when enabled.
+9. Open **Tasks** and confirm that **Assigned To** shows the approved employee.
+
+Selecting **Apply** stages a proposed change. Final manager approval saves the assignment.
+
+## Automated testing
+
+After setup, run the test suite from the project root using the project virtual environment.
+
+**macOS and Linux**
 
 ```sh
-python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-The tests use temporary databases and mock Gemini responses. You can run them before starting the servers. GitHub Actions installs the same requirements and runs the same command.
+**Windows PowerShell**
 
-The GitHub Actions workflow runs the automated test suite on repository updates and pull requests. The Alpha release passed the configured CI checks.
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
+The automated tests use temporary databases and mocked Gemini responses. The test suite can run without starting the application services.
+
+Final test counts, coverage results, and security findings should be recorded with the tested commit, test date, environment, and supporting reports.
+
+## CI/CD and distribution packages
+
+The supplied GitHub Actions workflow runs on unfiltered push events, including branch and tag pushes, and pull requests targeting `main`. Its test and security jobs run independently; the temporary deployment and distribution packaging depend on both succeeding. It configures coverage reports, `pip-audit`, Bandit, deployment smoke tests, and four downloadable artifacts. See the [CI/CD Guide](docs/CI_CD_GUIDE.md) for the exact commands, artifact names, and release scope.
+
+To review the workflow and its evidence:
+
+1. Open the repository on GitHub and select **Actions**.
+2. Open the workflow run for the relevant branch or commit.
+3. Review job results and logs.
+4. Download available coverage reports, security reports, deployment evidence, and the distribution package from **Artifacts**.
+
+Use the distribution package produced from the final integrated code after the required checks pass. Extract the ZIP, open the extracted project root, and follow the quick start above.
+
+The [workflow configuration](.github/workflows/) and the selected run are the sources for exact triggers, commands, artifact names, and current results.
 
 ## Performance testing
 
-A local performance benchmark was conducted against the FastAPI backend using a seeded SQLite database. The benchmark measured response times for employee retrieval, task retrieval, workload calculations, assignment evaluation, and Gemini recommendation generation.
+The following results are the recorded alpha benchmark baseline. They were measured using sequential requests against a local FastAPI server with a seeded SQLite database.
 
 | Endpoint | Requests | Average response time | Successful requests |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | GET `/employees` | 20 | 15.81 ms | 20/20 |
 | GET `/tasks` | 20 | 12.54 ms | 20/20 |
 | GET `/workloads` | 20 | 21.73 ms | 20/20 |
 | POST `/recommendations/evaluate` | 20 | 16.76 ms | 20/20 |
 | POST `/recommendations` | 3 | 1,143.61 ms | 3/3 |
 
-All 83 requests completed successfully. Local backend operations averaged under 22 milliseconds, while Gemini recommendation generation averaged approximately 1.14 seconds, including external API response time.
+All 83 requests completed successfully in that benchmark. Local backend operations averaged under 22 milliseconds. Gemini recommendation generation averaged approximately 1.14 seconds, including external API response time.
 
-These results represent preliminary performance measurements from sequential requests in a local development environment using sample data. They do not establish performance under concurrent users or production workloads.
+These measurements apply to the recorded local test conditions. Concurrent users, larger datasets, network conditions, and external API behavior can affect performance.
 
-To reproduce the benchmark, start FastAPI, configure Gemini, and run `python benchmarks/benchmark.py` from the repository root. The evaluation test uses a sample task and employee ID, which may need to be updated to match the current database.
+To reproduce the benchmark, start the application, configure Gemini, and run the appropriate command from the project root:
 
-The benchmark sends requests to the local API and does not approve or persist task assignments. Gemini generation requests consume API quota.
+```sh
+# macOS and Linux
+.venv/bin/python benchmarks/benchmark.py
+```
 
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\python.exe benchmarks\benchmark.py
+```
 
-## Alpha limitations
+The evaluation benchmark uses sample task and employee IDs. Update those IDs if they do not match the database. Sample tasks may have fixed deadlines; use a future deadline when testing a new recommendation.
+
+The benchmark does not approve or persist task assignments. Gemini generation requests consume API quota.
+
+## Security and limitations
 
 TaskFlow AI is a locally hosted prototype intended for demonstration and testing.
 
-- The application does not currently include user authentication or role-based access controls.
-- Gemini recommendations require an internet connection and a valid API key.
-- Recommendation generation sends employee, task, and workload information to an external AI service. Sample data should be used for testing.
-- AI recommendations are reviewed and validated by the backend before assignments can be approved and saved.
-- Performance testing has been conducted locally with sample data, not under production-scale workloads.
+- The documented alpha does not include user authentication or role-based access controls.
+- The launcher binds FastAPI and Streamlit to `127.0.0.1`.
+- Keep API keys, `backend/.env`, and local databases out of version control and distribution packages.
+- Gemini recommendation generation requires internet access and a valid API key.
+- Recommendation generation sends employee, task, and workload information to an external AI service. Use sample data for testing.
+- Backend validation and manager approval are part of the assignment workflow.
+- Recorded performance measurements describe local tests with sample data.
 
+## Documentation and supporting files
 
-## Troubleshooting
-
-| Symptom | Check |
-| --- | --- |
-| Streamlit cannot load employee, task, or workload data | Check that FastAPI is running at `http://127.0.0.1:8000`. If you changed its address, set `TASKFLOW_API_URL` in the frontend terminal before starting Streamlit. |
-| The API reports that the database is unavailable | Run `python -m backend.init_db` from the repository root. |
-| Recommendation generation reports a missing Gemini key | Check the `GEMINI_API_KEY` entry in `backend/.env`, then restart FastAPI. |
-
-See the [API endpoint reference](docs/API_ENDPOINT_REFERENCE.md) for request and response examples.
+- [Installation Guide](docs/INSTALLATION_GUIDE.md)
+- [User Manual](docs/USER_MANUAL.md)
+- [API endpoint reference](docs/API_ENDPOINT_REFERENCE.md)
+- [Testing Guide](docs/TESTING_GUIDE.md)
+- [CI/CD Guide](docs/CI_CD_GUIDE.md)
+- [Alpha Testing report](<docs/Alpha Tetsing.pdf>)
+- [Supporting documentation](docs/)
+- [Automated tests](tests/)
+- [CI/CD workflows](.github/workflows/)
+- [Benchmark scripts](benchmarks/)

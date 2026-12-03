@@ -1,0 +1,41 @@
+{
+  "checks": [
+    "Health remains available without a database",
+    "Missing database maps to 503",
+    "Employee creation returns 201 and Active status",
+    "Task creation returns 201 and Active status",
+    "Deactivation unassigns active tasks",
+    "Deactivation preserves completed-task assignee",
+    "Completed history can retain its inactive employee",
+    "Reopening with an inactive employee is rejected",
+    "New task assignment to inactive employee is rejected",
+    "Reactivation does not restore removed assignments",
+    "Approval rolls back an earlier update when a later task fails eligibility",
+    "Successful approval returns IDs and persists assignment",
+    "422 responses omit raw input and validator context",
+    "Empty approval selection maps to 400",
+    "Real workload and fairness helpers satisfy the team response model",
+    "Utilization spread excludes null values",
+    "Utilization spread is null with fewer than two usable values",
+    "Priority distributions exclude completed and unassigned tasks and retain zero-work employees",
+    "Difficulty distributions exclude completed and unassigned tasks and retain zero-work employees"
+  ],
+  "check_count": 19,
+  "result": "passed",
+  "python": "3.12.14",
+  "fastapi": "0.141.1",
+  "pydantic": "2.13.4",
+  "scope": "Targeted documentation checks using real supplied API/helpers with a temporary minimal SQLite fixture; Gemini SDK stubbed; not the project full suite or installer.",
+  "review_date_local": "2026-11-30",
+  "review_timezone": "America/New_York",
+  "git_commit": null,
+  "source_sha256": {
+    "backend/main.py": "28d81380a1c922306d28e70e8f76014cb650970528ab26bf85c26f477a7b1fb4",
+    "backend/models.py": "f0abd9ba222fa16f4eec02ad1203ac254bbac1e51608c14fa5feb147edb6e7b7",
+    "backend/database.py": "070a8a6b8db8e7d4e1e6f8bd082cde5dda9f2d7d1cc7fdaaa3e2e0e575fcde1b",
+    "backend/fairness.py": "0d60e3e06ccc1e3498c1ce10562de186bf36efc23de9a30b7caad6721427e81b",
+    "backend/workload.py": "37579391c62ce76559bbf6361781323e974fc47f2c314fabfefee2964d25ea9c",
+    "backend/assignment.py": "8732f285a96168f12306084d0ce30b61bca9c71d83ade3f7bc7716433ea451f0",
+    "backend/ai_integration.py": "c08329582aed5bcfe76e5cb9794c57a9744ece44dd771258f5613b394907eefa"
+  }
+}
