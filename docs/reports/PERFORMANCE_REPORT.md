@@ -43,6 +43,8 @@ Four endpoints were tested with 20 requests each. The live AI recommendation gen
 
 The recommendation evaluation benchmark submitted a proposed reassignment for evaluation without approving the change. No permanent assignment changes were made during benchmarking.
 
+The recorded run evaluated task ID 6 with employee ID 4 from the local test dataset.
+
 ### Reproducing the benchmark
 
 Start the application from the project root:

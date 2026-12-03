@@ -151,6 +151,8 @@ For manual installation, separate service startup, and troubleshooting, see the 
 
 Selecting **Apply** stages a proposed change. Final manager approval saves the assignment.
 
+AI-generated recommendations may vary between requests. If no recommendations are generated, review the existing employee and task records or try another sample scenario.
+
 For detailed instructions and application screenshots, see the [User Manual](docs/USER_MANUAL.md).
 
 ## Documentation
@@ -169,13 +171,18 @@ For detailed instructions and application screenshots, see the [User Manual](doc
 ### Testing and Delivery
 
 - [Testing Guide](docs/TESTING_GUIDE.md)
+- [End-to-End Testing Report](docs/reports/END_TO_END_TESTING_REPORT.pdf)
+- [Performance Testing Report](docs/reports/PERFORMANCE_REPORT.md)
 - [CI/CD Guide](docs/CI_CD_GUIDE.md)
-- [Testing Report](<docs/Alpha Tetsing.pdf>)
 - [Automated Tests](tests/)
 - [CI/CD Workflows](.github/workflows/)
 - [Performance Benchmark Scripts](benchmarks/)
 
-Additional supporting documentation is available in the [docs directory](docs/).
+### Team Collaboration
+
+- [Collaboration Guide](docs/COLLABORATION_GUIDE.md)
+
+Additional supporting evidence is available in the [docs directory](docs/).
 
 ## Security and limitations
 
@@ -193,3 +200,13 @@ TaskFlow AI is a locally hosted prototype intended for demonstration and testing
 - Approved AI assignment changes are recorded in an audit log.
 - Fairness metrics evaluate current workload distribution rather than historical assignment patterns.
 - Recorded performance measurements describe local tests with sample data.
+
+## Team Contributions
+
+TaskFlow AI was developed as a team project for CMSC 495 at the University of Maryland Global Campus.
+
+- **Mariah Higgins:** System architecture, database development, backend development, workload and fairness calculations, dashboard development, AI integration, security, automated testing, CI/CD, and final integration.
+- **Tasia:** Interface design and development, API integration, AI integration, security safeguards, application testing, and testing documentation.
+- **London:** API endpoint development, application documentation, installation improvements, and application verification.
+
+See the [Collaboration Guide](docs/COLLABORATION_GUIDE.md) for examples of team collaboration and peer review.

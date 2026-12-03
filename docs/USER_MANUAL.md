@@ -284,4 +284,4 @@ After a successful approval response, the frontend clears temporary selections a
 - [API endpoint reference](API_ENDPOINT_REFERENCE.md)
 - [Testing Guide](TESTING_GUIDE.md)
 - [CI/CD Guide](CI_CD_GUIDE.md)
-- [Alpha Testing report](<Alpha Tetsing.pdf>)
+- [End-to-End Testing Report](reports/END_TO_END_TESTING_REPORT.pdf)

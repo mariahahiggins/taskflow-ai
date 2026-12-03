@@ -2,66 +2,75 @@
 
 This guide explains how to run TaskFlow AI’s automated tests, generate coverage reports, run linting and security checks, and reproduce the performance benchmark. It also summarizes the team’s manual end-to-end testing and links to the supporting evidence.
 
-## Evidence summary
+## End-to-end testing
 
-The five-page Alpha Testing report contains 15 test scenarios:
+The team performed end-to-end application testing to verify employee and task management, workload calculations, AI recommendations, manager approval, data persistence, and assignment integrity.
 
-| Source status | Number of scenarios | Test IDs |
-| --- | ---: | --- |
-| Explicitly marked PASS | 12 | E2E-01, E2E-03, E2E-05 through E2E-14 |
-| Successful actual result described; status cell blank | 2 | E2E-02, E2E-04 |
-| Expected result present; actual result and status blank | 1 | E2E-15 |
+The [End-to-End Testing Report](reports/END_TO_END_TESTING_REPORT.pdf) documents 24 test scenarios, including expected results, actual results, test statuses, and supporting screenshots.
 
-The blank cells have not been converted to PASS. The original tester should complete the two missing statuses from their test records and provide a result for the prohibited-assignment scenario.
+### Results summary
 
-The report does not identify its test date, code revision, operating system, Python version, Gemini model, or complete test environment. Its results should be treated as the supplied alpha observations and confirmed against the final merged revision before final release claims are made.
+| Recorded status | Number of scenarios |
+| --- | ---: |
+| PASS | 23 |
+| Automated testing passed; manual UI testing not performed | 1 |
+| Failed | 0 |
+| Total | 24 |
 
-## Manual alpha test matrix
+The report combines manual application testing, database verification, and automated regression testing.
 
-The actual-result summaries below preserve the observations in the source PDF. Page numbers identify the relevant table rows and screenshots, including rows that continue onto another page.
+### Test matrix
 
-| Test ID | Scenario | Expected result | Recorded actual result | Recorded status | PDF pages |
-| --- | --- | --- | --- | --- | --- |
-| E2E-01 | Create employee | Employee appears and remains after refresh. | Employee was created with an ID, the expected available hours and experience level, and remained after refresh. | PASS | 1 |
-| E2E-02 | Edit employee | Employee changes are saved. | Employee information was edited and saved. | Status blank; successful outcome described | 1 |
-| E2E-03 | Create task | Task appears and dashboard totals update. | Task was created with the expected information and dashboard totals updated. | PASS | 1-2 |
-| E2E-04 | Edit task | Task changes persist. | Updated task information appeared in the task table and remained after refresh. | Status blank; successful outcome described | 2 |
-| E2E-05 | Dashboard totals | Summary reflects the current records. | Dashboard showed 8 employees, 8 active tasks, 2 employees with conflicts, and 2 overdue tasks; newly created records were reflected. | PASS | 2-3 |
-| E2E-06 | Upcoming deadlines | Deadlines appear in the expected order. | All 8 active tasks were displayed from earliest to latest due date. | PASS | 3 |
-| E2E-07 | Capacity warnings | Relevant workload warning appears. | A warning showed 45 required hours, 40 available hours, and a 5-hour shortfall for the test employee; overdue warnings also appeared. | PASS | 3 |
-| E2E-08 | Overdue handling | Original overdue label remains and capacity uses the effective Friday. | The Coding task retained its November 13, 2026 deadline. The reported capacity calculation used November 20, 2026 as the effective Friday and showed 45 outstanding hours against 40 available hours, producing a 5-hour shortage. | PASS | 3-4 |
-| E2E-09 | AI generation | Suggestions and explanations display. | Suggested employee assignments, estimated hours, and explanations appeared in the frontend. | PASS | 4 |
-| E2E-10 | Assignment impact | Capacity and fairness feedback appears. | Impact feedback included experience warnings for Mid-level employees receiving Hard tasks. The displayed capacity and fairness feedback reported no issues for that scenario. | PASS | 4 |
-| E2E-11 | Apply and Undo | A temporary selection can be cleared. | Apply selected a recommendation and Undo reversed the selection; the report states that original database assignments remained unchanged. | PASS | 4-5 |
-| E2E-12 | Approve selection | Backend saves the assignment. | An approved recommendation updated the displayed assignments; the example assigned Planning to Jason. | PASS | 5 |
-| E2E-13 | Persistence | Assigned employee remains after refresh. | The selected employee remained assigned after refreshing. | PASS | 5 |
-| E2E-14 | Invalid input | Invalid data is rejected with feedback. | The form prevented saving an employee with negative available hours and highlighted the value in red. | PASS | 5 |
-| E2E-15 | Prohibited assignment | Approval is blocked and no invalid assignment is saved. | No actual result or supporting evidence is recorded in this row. | Pending evidence | 5 |
+| Test ID | Scenario | Recorded status |
+| --- | --- | --- |
+| E2E-01 | Create employee | PASS |
+| E2E-02 | Edit employee | PASS |
+| E2E-03 | Inactive employee status | PASS |
+| E2E-04 | Create task | PASS |
+| E2E-05 | Edit task | PASS |
+| E2E-06 | Inactive employee excluded from task assignment | PASS |
+| E2E-07 | Dashboard totals | PASS |
+| E2E-08 | Upcoming deadlines | PASS |
+| E2E-09 | Capacity warnings | PASS |
+| E2E-10 | Overdue handling | PASS |
+| E2E-11 | AI recommendation generation | PASS |
+| E2E-12 | Inactive employee excluded from AI recommendations | PASS |
+| E2E-13 | Assignment impact feedback | PASS |
+| E2E-14 | Apply and Undo | PASS |
+| E2E-15 | Approve selection | PASS |
+| E2E-16 | Multiple assignment approval | PASS |
+| E2E-17 | Assignment persistence after refresh | PASS |
+| E2E-18 | Invalid input rejection | PASS |
+| E2E-19 | Capacity-based approval restriction | PASS |
+| E2E-20 | Prompt-injection protection | Automated testing passed; manual UI testing not performed |
+| E2E-21 | AI failure handling | PASS |
+| E2E-22 | Assignment audit logging | PASS |
+| E2E-23 | Reassignment history | PASS |
+| E2E-24 | Failed approval rollback | PASS |
 
-### Interpretation of the observations
+### Results analysis
 
-- The dashboard counts are specific to the manual test dataset. The CI smoke tests use a separate seeded dataset with three employees and six tasks.
-- Refresh persistence is documented. The PDF does not establish persistence after a full application restart.
-- E2E-14 documents a frontend rejection. Direct API rejection of invalid payloads requires its own evidence.
-- E2E-10 documents feedback for the tested recommendations. Broader fairness behavior and hard rejection rules require separate cases.
-- E2E-11 records temporary selection behavior. Batch rejection, rollback, and concurrent or stale approvals still need specific evidence.
+Testing verified the primary application workflows, including employee and task management, workload monitoring, AI recommendation generation, temporary recommendation selection, and manager approval.
 
-## Test environment record
+The report documents successful single and multiple assignment approvals, persistence after refreshing the application, and prevention of approval when selected assignments introduce a blocking capacity conflict.
 
-Complete this record for the final integrated test run. Keep the original alpha PDF as supporting evidence of its own observations.
+Database verification confirmed that approved assignment changes generated audit records containing the task ID, previous employee ID, new employee ID, and timestamp. Reassignment testing also confirmed that existing audit records were preserved.
 
-| Field | Current evidence status |
-| --- | --- |
-| Tester and test date | Not recorded in the supplied PDF |
-| Branch, commit, and release/tag | Not recorded in the supplied PDF |
-| Operating system and hardware | Not recorded in the supplied PDF |
-| Python and dependency versions used for the manual run | Not recorded in the supplied PDF; current setup requires Python 3.12 |
-| Database fixture and starting assignments | Partially described through individual scenarios; complete fixture not recorded |
-| Application configuration | Not recorded in the supplied PDF |
-| Gemini model and relevant generation settings | Not recorded in the supplied PDF |
-| Browser and version | Not recorded in the supplied PDF |
-| Expected and actual outcomes | Available for E2E-01 through E2E-14; missing actual result for E2E-15 |
-| Screenshots | Embedded in the source PDF for the documented UI observations |
+Automated regression testing verified that assignment changes are rolled back when audit logging fails during approval.
+
+The report also includes a bug and fix log documenting issues identified during development, their resolutions, and verification results.
+
+### Testing scope and limitations
+
+- Manual testing used application-specific test records and live AI recommendation generation.
+- Prompt-injection safeguards and transaction rollback were verified through automated tests.
+- AI failure handling was observed through the interface, while timeout and revision fallback behavior were verified through automated tests.
+- Manual prompt-injection and timeout testing were not performed.
+- Persistence after refreshing the application was verified; persistence after a full application restart was not separately documented.
+- The report does not identify a single exact code revision or complete environment configuration for all manual observations.
+- Benchmark results included in the End-to-End Testing Report represent a separate execution from the final benchmark documented in the Performance Testing Report.
+
+Detailed expected and actual results, screenshots, database verification, and additional automated testing results are available in the [End-to-End Testing Report](reports/END_TO_END_TESTING_REPORT.pdf).
 
 ## Targeted documentation checks
 
@@ -297,53 +306,14 @@ Deployment logs are retained in the `deployment-evidence` artifact, and the appl
 
 See the [CI/CD Guide](CI_CD_GUIDE.md) for deployment procedures, workflow results, and clean-package installation verification.
 
-## Evidence still needed
-
-The items below distinguish incomplete source-report fields from planned tests that require their own results.
-
-| Item | Required evidence | Follow-up owner from sprint responsibilities |
-| --- | --- | --- |
-| E2E-02 status | Original tester's confirmed status for the documented employee-edit result | Tasia |
-| E2E-04 status | Original tester's confirmed status for the documented task-edit result | Tasia |
-| E2E-15 prohibited assignment | Exact prohibited case, expected rule, attempted action, actual rejection, and proof that no invalid assignment was saved | Tasia with Mariah for backend verification |
-| Final integrated E2E run | Updated matrix identifying the merged commit, test environment, results, and screenshots | Tasia |
-| AI robustness and prompt injection | Cases and outcomes for malicious task descriptions, malformed responses, failures, and timeouts | Tasia with Mariah for backend validation |
-| Restart persistence and rejected batches | Before/after evidence for restart and for batches rejected without partial saves | Tasia and Mariah |
-| Peer review | PR comments, addressed feedback, formal approvals, and screenshots | Team |
-
-London's documentation role is to compile supplied evidence and maintain accurate links and summaries. Pending tests and missing measurements remain identified until the responsible tester supplies their results.
-
-## Complete the prohibited-assignment case
-
-For E2E-15, first identify the exact backend rule being tested and distinguish a blocking rule from an advisory warning.
-
-1. Record the tested commit, environment, task ID, employee ID, and starting assignment.
-2. Use a sample case that the current backend rules prohibit, such as an assignment involving an inactive employee or a completed task, after confirming the rule in the implementation.
-3. Record the expected UI and API behavior for that case.
-4. Attempt the prohibited action using the agreed test method and capture the actual validation response.
-5. Re-read the task record and confirm that no invalid assignment was saved.
-6. Record the final status and attach screenshots or a test log.
-
-For a batch containing both valid and invalid proposals, use a separate case to verify atomic rejection against the agreed backend contract. Record all starting assignments and verify them after the rejected batch.
-
-## Final documentation check
-
-Before submitting the testing documentation:
-
-- Identify the exact final code revision and any release tag.
-- Resolve or explicitly explain blank status cells and missing actual results.
-- Include the final coverage, scan, benchmark, deployment, and package evidence that has been supplied.
-- Keep the manual, automated, benchmark, and smoke-test counts separate.
-- Confirm that screenshots and logs match the described revision and sample data.
-- Confirm that referenced files are committed and their links open.
-- Include teammate review and approval evidence for the documentation PR.
-
 ## Related documentation
 
 - [README](../README.md)
 - [Installation Guide](INSTALLATION_GUIDE.md)
+- [User Manual](USER_MANUAL.md)
 - [CI/CD Guide](CI_CD_GUIDE.md)
+- [End-to-End Testing Report](reports/END_TO_END_TESTING_REPORT.pdf)
 - [Performance Testing Report](reports/PERFORMANCE_REPORT.md)
-- [Original Alpha Testing report](<Alpha Tetsing.pdf>)
-- [API endpoint reference](API_ENDPOINT_REFERENCE.md)
+- [Collaboration Guide](COLLABORATION_GUIDE.md)
+- [API Endpoint Reference](API_ENDPOINT_REFERENCE.md)
 - [Workflow source](../.github/workflows/tests.yml)
