@@ -12,9 +12,12 @@ Streamlit sends HTTP requests to FastAPI, which handles employee/task database o
 
 ### 1.1 Verification scope
 
-This revision checks the 16 application HTTP operations against `backend/main.py`, fields against `backend/models.py`, persistence behavior against `database.py`, workload logic against `workload.py`, fairness aggregation against `fairness.py`, assignment validation against `assignment.py`, and generation behavior against `ai_integration.py`.
+This reference documents the 16 application HTTP operations defined in `backend/main.py`, request and response models in `backend/models.py`, and supporting database, workload, fairness, assignment validation, and AI integration modules.
 
-Examples are illustrative. Nineteen targeted documentation checks used the supplied API/helpers and a temporary minimal SQLite fixture; their scope and source digests are recorded in the [review evidence](evidence/DOCUMENTATION_BEHAVIOR_CHECKS.json). They do not establish full-suite, installed-release, or live Gemini results.
+Examples are illustrative rather than live database results. The reference includes the final implementation of transactional assignment approval and assignment audit logging.
+
+Earlier targeted documentation checks are recorded in the [review evidence](evidence/DOCUMENTATION_BEHAVIOR_CHECKS.json). See the [Testing Guide](TESTING_GUIDE.md) for project-wide automated testing and verification.
+
 
 ### 1.2 Service endpoints and interactive documentation
 
@@ -317,6 +320,8 @@ The aggregation descriptions below match the supplied `fairness.py`. The workloa
 - Overdue conflicts retain original task deadlines. Capacity checks map overdue tasks to the next Friday on or after today, including the following Friday for Saturday/Sunday requests. Those hours count at that effective deadline and later checkpoints.
 - `active_tasks` uses active-employee assignments and unassigned tasks, while `overdue_tasks` and `upcoming_deadlines` examine all Active tasks. These totals can differ if inconsistent assignments to inactive or unknown employees are present.
 - The team `upcoming_deadlines` field is not limited to future dates and includes unassigned active tasks.
+- Fairness metrics evaluate the current distribution of active work rather than historical assignment rotation. Assignment audit records are not used in fairness calculations.
+
 
 ## 5. AI Recommendation Endpoints
 
@@ -362,7 +367,9 @@ Fields returned only by response models, such as `valid`, `errors`, `warnings`, 
 }
 ```
 
-Each item contains `task_id`, `employee_id`, and a nonempty `reason`, plus `valid`, `errors`, and `warnings`. A recommendation can be returned with `valid: false`; the frontend should display its errors rather than offer it for approval. An empty `recommendations` array is possible when no Active employee exists, no Active task exists, or no retained recommendation remains. The first two cases return before calling Gemini.
+Each item contains `task_id`, `employee_id`, and a nonempty `reason`, plus `valid`, `errors`, and `warnings`. The AI integration performs final verification before returning recommendations, rejecting batches that contain invalid assignments, ineligible tasks, duplicate task IDs, or unchanged-employee suggestions. The response retains validation fields for displaying assignment feedback.
+
+An empty `recommendations` array is possible when no Active employee exists, no Active task exists, or no retained recommendation remains. The first two cases return before calling Gemini.
 
 The route validates the generated object with `GeneratedRecommendations`. Malformed output produces the handled `502` errors in Section 7. A generated recommendation for a task outside the Active-task set produces `502` with `Gemini recommended a task that is not eligible.`
 
@@ -483,15 +490,25 @@ The backend validates the full selection, simulates the proposed task assignment
 }
 ```
 
-Approval retrieves current employee and task records and **reruns evaluation** before calling the database write helper. An empty selection returns `400` with `No recommendations selected for approval.` An evaluation with `can_commit: false` returns `400` with `Selected recommendations failed validation.`
+Approval starts a SQLite write transaction using `BEGIN IMMEDIATE` before retrieving current employee and task records. The backend reruns evaluation using those records within the same transaction. An empty selection returns `400` with `No recommendations selected for approval.` An evaluation with `can_commit: false` returns `400` with `Selected recommendations failed validation.`
 
-For an accepted selection, the route calls `database.approve_assignments`. The helper updates only each selected task's `employee_id`, using one SQLite connection and transaction for the batch. Each update requires an Active task and an existing Active target employee. If any update affects other than one row, it raises `ValueError` and the transaction rolls back earlier updates in the batch. On success, the helper commits and returns the selected task IDs as `updated_task_ids`.
+For an accepted selection, the route calls `database.approve_assignments` using the same database connection and transaction. The helper updates each selected task's `employee_id`. Each update requires an Active task and an existing Active target employee. If any update affects other than one row, it raises `ValueError` and the transaction rolls back earlier updates in the batch. On success, the transaction commits and the API returns the selected task IDs as `updated_task_ids`.
 
 A write-time eligibility failure becomes HTTP `409` with a detail such as `Task 1 or employee is no longer eligible.` SQLite foreign-key enforcement is enabled for each connection.
 
-**Concurrency scope:** The write-time conditions recheck task/employee Active status. Experience, capacity, and fairness evaluation happens before the write helper opens its transaction. There is no task-version or expected-old-assignee token in the request or SQL condition, so the supplied code does not prevent every intervening change or make evaluation and writing one shared transaction.
+**Concurrency scope:** Current-state validation and assignment updates occur within one shared SQLite transaction. The transaction prevents another writer from modifying the database between final validation and assignment persistence. The API does not use task-version or expected-old-assignee tokens, so approval evaluates the current database state rather than requiring records to remain identical to their state when recommendations were generated.
 
-**Audit evidence:** The supplied approval path updates assignments but contains no audit-log insert or explicit audit-logger call. Confirm any separate audit-logging implementation and its evidence with the backend owner before documenting it as a completed feature.
+**Audit logging:** Each approved assignment that changes a task's assigned employee creates a record in the `assignment_audit_log` table. Assignment updates and audit records are committed together. If an assignment update or audit insert fails, the entire transaction is rolled back.
+
+| Audit field | Description |
+| --- | --- |
+| `audit_id` | Unique audit record identifier |
+| `task_id` | ID of the affected task |
+| `previous_employee_id` | Previous employee ID, or `null` if the task was unassigned |
+| `new_employee_id` | ID of the newly assigned employee |
+| `timestamp` | UTC timestamp generated by SQLite |
+
+Audit logging applies to approved AI assignment changes, not manual task edits. Assignments that leave the employee unchanged do not create an audit record. Audit records are stored in SQLite and are not exposed through a dedicated API endpoint.
 
 ### 5.5 Validation and error handling
 
@@ -511,9 +528,7 @@ All four endpoints require an initialized database. Gemini is contacted by `/rec
 ## 6. Frontend Integration Notes
 
 - Fetch `GET /employees` and `GET /tasks` to populate forms and lists.
-- Fetch `GET /workloads` for team dashboard metrics, fairness displays, employee workload cards, and deadline warnings.
-- Fetch `GET /employees/{id}/workload` for a selected employee's detailed view.
-- Display `active_tasks` using the returned team total: Active tasks assigned to Active employees plus unassigned Active tasks. Use `unassigned_tasks` separately when showing how much active work needs an assignee.
+- Employee selection fields in task creation and editing use employee IDs alongside names to distinguish employees with identical names.
 - Handle nullable utilization and spread fields in the UI.
 - **Recommendation workflow:** Call `POST /recommendations` to generate suggestions; display reasons, validation errors, and warnings. Let managers select/deselect suggestions. The recommendation UI does not edit the recommended employee; managers can use the existing task-editing interface for manual reassignment.
 - Call `POST /recommendations/preview` for an individual recommendation's incremental capacity/fairness impact, and `POST /recommendations/evaluate` for a final review of all selected assignments. Disable approval when `can_commit` is false.
@@ -584,17 +599,19 @@ Response-model highlights:
 
 ## 8. Verification and related documentation
 
-The documentation review:
+The initial documentation review:
 
-- Matched all 16 application operations to a schema generated from the supplied route/model source.
+- Matched all 16 application operations to a schema generated from the route and model source.
 - Checked representative field constraints and 16 typed JSON examples.
 - Reviewed workload, assignment, AI integration, database, fairness, and frontend source.
 - Checked weekday capacity, weekend effective-Friday behavior, and key experience rules directly from the supplied functions.
-- Passed 19 targeted API/database/fairness checks using the supplied modules and a temporary minimal SQLite fixture, with the unavailable Gemini SDK stubbed to prevent live calls.
+- Passed 19 targeted API/database/fairness checks using a temporary minimal SQLite fixture, with the unavailable Gemini SDK stubbed to prevent live calls.
 
-The [targeted-check evidence](evidence/DOCUMENTATION_BEHAVIOR_CHECKS.json) records the outcomes, environment, scope, and source digests. The fixture did not use the project's initialization script. The review environment used Python 3.12.14, FastAPI 0.141.1, and Pydantic 2.13.4, which differ from the pinned FastAPI/Pydantic versions in the supplied requirements.
+The [targeted-check evidence](evidence/DOCUMENTATION_BEHAVIOR_CHECKS.json) records the outcomes, environment, scope, and source digests from that earlier review. These checks predate the final assignment integrity changes and do not represent final release testing.
 
-The full project suite, production concurrency, a live Gemini request, the final release installer, and a deployed Swagger session remain unverified by this documentation review. Use the final installed application's `/docs`, `/openapi.json`, and CI artifacts for release evidence.
+The project also includes automated tests covering API endpoints, request validation, workload calculations, fairness, AI recommendation validation, transactional assignment approval, and audit logging.
+
+See the [Testing Guide](TESTING_GUIDE.md) and [CI/CD Guide](CI_CD_GUIDE.md) for automated testing, coverage, security checks, and deployment verification. The running application's `/docs` and `/openapi.json` provide the current API schema.
 
 Related files:
 
@@ -605,3 +622,7 @@ Related files:
 - [CI/CD Guide](CI_CD_GUIDE.md)
 - [Endpoint implementation](../backend/main.py)
 - [Request and response models](../backend/models.py)
+- [Database implementation](../backend/database.py)
+- [Database schema](../backend/schema.sql)
+- [Assignment validation](../backend/assignment.py)
+- [AI integration](../backend/ai_integration.py)
