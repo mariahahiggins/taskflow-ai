@@ -205,8 +205,8 @@ TaskFlow AI is a locally hosted prototype intended for demonstration and testing
 
 TaskFlow AI was developed as a team project for CMSC 495 at the University of Maryland Global Campus.
 
-- **Mariah Higgins:** System architecture, database development, backend development, workload and fairness calculations, dashboard development, AI integration, security, automated testing, CI/CD, and final integration.
-- **Tasia:** Interface design and development, API integration, AI integration, security safeguards, application testing, and testing documentation.
-- **London:** API endpoint development, application documentation, installation improvements, and application verification.
+- **Mariah Higgins:** System architecture, database development, backend development, workload and fairness calculations, dashboard development, AI integration, security, automated testing, CI/CD, final documentation revisions, and final integration.
+- **Tasia Alexander:** Interface design and development, API integration, AI integration, security safeguards, application testing, and testing documentation.
+- **London Lee:** API endpoint development, initial documentation drafts, and Alpha dependency setup.
 
 See the [Collaboration Guide](docs/COLLABORATION_GUIDE.md) for examples of team collaboration and peer review.
